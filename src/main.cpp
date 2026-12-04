@@ -9,6 +9,8 @@
 #include <shellapi.h>
 #include <shlobj.h>
 #include <urlmon.h>
+#include <winhttp.h>
+#include "updater.h"
 #include <ViGEm/Client.h>
 #include <SDL.h>
 
@@ -2190,7 +2192,7 @@ struct PageInfo {
     const char* sub;
     int icon;
 };
-static const PageInfo kPages[9] = {
+static const PageInfo kPages[10] = {
     {"Геймпад", "Нажимайте кнопки — они подсветятся на схеме. Клик по кнопке на схеме меняет её назначение.", 0},
     {"Кнопки", "Какая кнопка настоящего геймпада что отправляет в Steam.", 1},
     {"Стики и триггеры", "Мёртвые зоны, инверсия осей и порог триггеров.", 2},
@@ -2200,6 +2202,7 @@ static const PageInfo kPages[9] = {
     {"Управление", "Горячие клавиши, пауза и снижение задержки ввода.", 8},
     {"Система", "Необходимые компоненты и скрытие настоящего геймпада от Steam.", 6},
     {"Журнал", "Что происходило в программе.", 7},
+    {"Обновление", "Проверка версии и установка обновлений portable-версии.", 9},
 };
 
 struct UiState {
@@ -2211,6 +2214,7 @@ struct UiState {
     float viewAnim = 0.0f;
     int remapBtn = -1;
     bool autoPageDone = false;
+    bool updateAutoCheckStarted = false;
     ImFont* fontTitle = nullptr;
 };
 static UiState U;
@@ -3220,6 +3224,120 @@ static void pageSystem() {
     cardEnd();
 }
 
+
+// =====================================================================
+//  Обновление portable-версии через GitHub Releases
+// =====================================================================
+
+static std::mutex g_updateMx;
+static bool g_updateChecking = false;
+static bool g_updateChecked = false;
+static bool g_updateAvailable = false;
+static bool g_updateInstalling = false;
+static std::string g_updateVersion;
+static std::string g_updateError;
+static std::wstring g_updateUrl;
+
+static void checkUpdateAsync() {
+    {
+        std::lock_guard<std::mutex> lock(g_updateMx);
+        if (g_updateChecking || g_updateInstalling) return;
+        g_updateChecking = true;
+        g_updateError.clear();
+    }
+    std::thread([] {
+        auto result = pad2update::check(PAD2SYSTEM_VERSION);
+        std::lock_guard<std::mutex> lock(g_updateMx);
+        g_updateChecking = false;
+        g_updateChecked = true;
+        g_updateAvailable = result.ok && result.available;
+        g_updateVersion = result.version;
+        g_updateUrl = result.downloadUrl;
+        g_updateError = result.error;
+    }).detach();
+}
+
+static bool installUpdateAsync() {
+    std::wstring url;
+    {
+        std::lock_guard<std::mutex> lock(g_updateMx);
+        if (!g_updateAvailable || g_updateUrl.empty() || g_updateInstalling) return false;
+        g_updateInstalling = true;
+        url = g_updateUrl;
+    }
+    std::thread([url] {
+        std::string error;
+        fs::path exe = fs::path(selfPath());
+        if (!pad2update::install(url, exe, GetCurrentProcessId(), error)) {
+            std::lock_guard<std::mutex> lock(g_updateMx);
+            g_updateInstalling = false;
+            g_updateError = error;
+            return;
+        }
+        PostMessageW(GetActiveWindow(), WM_CLOSE, 0, 0);
+    }).detach();
+    return true;
+}
+
+static void pageUpdate() {
+    bool checking, checked, available, installing;
+    std::string version, error;
+    {
+        std::lock_guard<std::mutex> lock(g_updateMx);
+        checking = g_updateChecking;
+        checked = g_updateChecked;
+        available = g_updateAvailable;
+        installing = g_updateInstalling;
+        version = g_updateVersion;
+        error = g_updateError;
+    }
+
+    cardBegin("update_current");
+    sectionTitle("ВЕРСИЯ ПРОГРАММЫ");
+    ImGui::Text("Установленная версия");
+    ImGui::SameLine();
+    ImGui::TextColored(V(ui::col::accent), "v%s", PAD2SYSTEM_VERSION);
+    ImGui::Dummy(ImVec2(1, S(5)));
+    if (checking) {
+        ImGui::TextColored(V(ui::col::accent), "Проверяю GitHub Releases…");
+    } else if (installing) {
+        ImGui::TextColored(V(ui::col::warn), "Загружаю обновление. Программа закроется и заменит только Pad2System.exe…");
+    } else if (!error.empty()) {
+        ImGui::TextColored(V(ui::col::bad), "%s", error.c_str());
+    } else if (checked && available) {
+        ImGui::TextColored(V(ui::col::good), "Доступна новая версия: %s", version.c_str());
+        ImGui::TextColored(V(ui::col::muted), "Профили и настройки в portable-папке останутся без изменений.");
+    } else if (checked) {
+        ImGui::TextColored(V(ui::col::good), "Установлена последняя стабильная версия%s", version.empty() ? "" : "");
+        if (!version.empty()) ImGui::TextColored(V(ui::col::muted), "Последний релиз: %s", version.c_str());
+    } else {
+        ImGui::TextColored(V(ui::col::muted), "Проверка ещё не выполнялась.");
+    }
+    ImGui::Dummy(ImVec2(1, S(10)));
+    ImGui::BeginDisabled(checking || installing);
+    if (ImGui::Button("Проверить обновления", ImVec2(S(210), S(38)))) checkUpdateAsync();
+    if (available) {
+        ImGui::SameLine();
+        ImGui::PushStyleColor(ImGuiCol_Button, V(ui::col::good));
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, V(ui::mix(ui::col::good, IM_COL32(255,255,255,255), 0.15f)));
+        ImGui::PushStyleColor(ImGuiCol_Text, V(IM_COL32(8,24,14,255)));
+        if (ImGui::Button("Обновить сейчас", ImVec2(S(190), S(38)))) installUpdateAsync();
+        ImGui::PopStyleColor(3);
+    }
+    ImGui::EndDisabled();
+    cardEnd();
+
+    cardBegin("update_info");
+    sectionTitle("КАК РАБОТАЕТ ОБНОВЛЕНИЕ");
+    ImGui::BulletText("Проверяется последний стабильный релиз Pad2System на GitHub.");
+    ImGui::BulletText("Скачивается portable ZIP, но вручную распаковывать его не нужно.");
+    ImGui::BulletText("После закрытия программы заменяется только Pad2System.exe.");
+    ImGui::BulletText("Профили, настройки, portable.txt и пользовательские файлы не удаляются.");
+    ImGui::BulletText("Драйверы ViGEmBus и HidHide обновление приложения не затрагивает.");
+    cardEnd();
+}
+
+
 // ---------------------------------------------------------------- каркас окна
 
 static void drawBrand() {
@@ -3230,11 +3348,11 @@ static void drawBrand() {
     ui::drawIcon(dl, 0, ImVec2((a.x + b.x) * 0.5f, (a.y + b.y) * 0.5f), S(21), IM_COL32(10, 20, 40, 255), S(2.0f));
     ImFont* tf = U.fontTitle ? U.fontTitle : ImGui::GetFont();
     dl->AddText(tf, S(22), ImVec2(a.x + S(54), a.y - S(2)), ui::col::text, "pad2steam");
-    dl->AddText(ImGui::GetFont(), S(12.5f), ImVec2(a.x + S(54), a.y + S(24)), ui::col::muted, "геймпад для Steam");
+    dl->AddText(ImGui::GetFont(), S(12.5f), ImVec2(a.x + S(54), a.y + S(24)), ui::col::muted, "универсальный контроллер");
 }
 
 static void drawSidebarFooter(float sideW) {
-    const float h = S(150);
+    const float h = S(164);
     ImGui::SetCursorPos(ImVec2(S(16), ImGui::GetWindowHeight() - h));
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const bool run = emuRunning();
@@ -3250,7 +3368,9 @@ static void drawSidebarFooter(float sideW) {
     std::snprintf(vt, sizeof vt, "%s%s", g.s.mode == 1 ? "виртуальный DualShock 4" : "виртуальный Xbox 360",
                   g.slot[1].emu.running ? " × 2" : "");
     dl->AddText(ImGui::GetFont(), S(13), ImVec2(p.x + S(22), p.y + S(22)), ui::col::muted, vt);
-    ImGui::Dummy(ImVec2(1, S(46)));
+    ImGui::Dummy(ImVec2(1, S(42)));
+    ImGui::TextColored(V(ui::col::muted), "Pad2System v%s", PAD2SYSTEM_VERSION);
+    ImGui::Dummy(ImVec2(1, S(4)));
 
     float bw = sideW - S(32);
     ImGui::BeginDisabled(starting);
@@ -3324,6 +3444,7 @@ static void drawHeader() {
 static void drawUI() {
     flushAsyncLog();
     hkCaptureStep();
+    if (!U.updateAutoCheckStarted) { U.updateAutoCheckStarted = true; checkUpdateAsync(); }
     SysState sys = sysSnapshot();
     if (g_pickReady.exchange(false)) {
         std::lock_guard<std::mutex> lk(g_pickMx);
@@ -3358,7 +3479,7 @@ static void drawUI() {
     ImGui::PopStyleVar();
 
     // ---- боковое меню
-    const float sideW = S(236);
+    const float sideW = S(252);
     ImGui::PushStyleColor(ImGuiCol_ChildBg, V(ui::col::side));
     ImGui::BeginChild("side", ImVec2(sideW, 0), 0, ImGuiWindowFlags_NoScrollbar);
     ImGui::PopStyleColor();
@@ -3366,11 +3487,18 @@ static void drawUI() {
     ImGui::SetCursorPos(ImVec2(S(16), S(92)));
     ImGui::BeginGroup();
     {
-        ui::NavItem items[9];
-        for (int i = 0; i < 9; ++i) items[i] = {kPages[i].title, kPages[i].icon, 0};
+        ui::NavItem items[10];
+        for (int i = 0; i < 10; ++i) {
+            const char* group = i <= 4 ? "КОНТРОЛЛЕР" : (i <= 6 ? "ПРОФИЛИ И УПРАВЛЕНИЕ" : "ПРИЛОЖЕНИЕ");
+            items[i] = {kPages[i].title, kPages[i].icon, 0, group};
+        }
         if (sys.checked && (!sys.vigem || !sys.hh.installed)) items[7].badge = sys.vigem ? 1 : 2;
+        {
+            std::lock_guard<std::mutex> lock(g_updateMx);
+            if (g_updateAvailable) items[9].badge = 1;
+        }
         ImGui::Dummy(ImVec2(sideW - S(32), 1));
-        int c = ui::navSidebar("nav", items, 9, U.page, U.nav, g.scale);
+        int c = ui::navSidebar("nav", items, 10, U.page, U.nav, g.scale);
         if (c >= 0) switchPage(c);
     }
     ImGui::EndGroup();
@@ -3395,7 +3523,8 @@ static void drawUI() {
         case 5: pageProfiles(); break;
         case 6: pageKeys(); break;
         case 7: pageSystem(); break;
-        default: pageLog(); break;
+        case 8: pageLog(); break;
+        case 9: pageUpdate(); break;
     }
     ImGui::PopStyleVar();
     ImGui::EndChild();
