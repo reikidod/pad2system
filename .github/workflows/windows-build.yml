@@ -11,6 +11,12 @@ on:
 permissions:
   contents: write
 
+# Keep only the newest CI run for a branch/tag; rapid commits must not
+# race to publish multiple releases or leave stale runs running.
+concurrency:
+  group: pad2system-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: windows-2022
