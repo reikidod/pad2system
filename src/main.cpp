@@ -614,6 +614,8 @@ struct Dev {
     bool ledSent = false;
     Uint16 vid = 0, pid = 0;  // для скрытия через HidHide
     std::string serial;       // у DualShock/DualSense — Bluetooth-адрес
+    SDL_JoystickPowerLevel battery = SDL_JOYSTICK_POWER_UNKNOWN;
+    Uint64 batteryAt = 0;
 };
 
 // Один «игрок»: назначенный физический геймпад и его виртуальный геймпад
@@ -1558,10 +1560,13 @@ static void startEmuNow() {
     g_startAfterHide = false;
     g.lastError.clear();
     startSlotNow(0);
-    if (g.lastError.empty() && slotCount() > 1 && devOf(1)) startSlotNow(1);
+    // Запускаем игроков независимо: ошибка создания виртуального устройства для
+    // одного слота не должна блокировать второго игрока.
+    for (int i = 1; i < slotCount(); ++i)
+        if (devOf(i)) startSlotNow(i);
 
-    // Не оставляем физические устройства скрытыми, если создание виртуального устройства завершилось ошибкой.
-    if (!g.lastError.empty() && g_hiddenCount.load() > 0) {
+    // Не оставляем физические устройства скрытыми, если не удалось запустить ни одного игрока.
+    if (!emuRunning() && g_hiddenCount.load() > 0) {
         g_worker.post("Возвращаю геймпад после ошибки запуска", [] {
             hhUnhideAll();
             sysRefreshNow();
@@ -1639,26 +1644,22 @@ static void stopEmu() {
 
 // Второй геймпад подключили, когда эмуляция уже работает: создаём для него виртуальный
 static void ensureSlotEmus() {
-    if (g.starting || !g.slot[0].emu.running) return;
+    if (g.starting || !emuRunning()) return;
     const int ready = g_slotReady.exchange(0);
-    for (int i = 1; i < 2; ++i)
+    for (int i = 0; i < slotCount(); ++i)
         if ((ready & (1 << i)) && g.slot[i].pending) startSlotNow(i);
+
     const Uint64 now = SDL_GetTicks64();
-    for (int i = 1; i < slotCount(); ++i) {
+    for (int i = 0; i < slotCount(); ++i) {
         Slot& sl = g.slot[i];
         Dev* d = devOf(i);
         if (!d || sl.emu.running || sl.pending || now < sl.retryAt) continue;
-        // у такого геймпада VID/PID совпадают с виртуальным: скрыть его, не задев виртуальный, нельзя — перезапускаем всё
-        const bool collide = g.s.mode == 1 ? (d->vid == 0x054C && d->pid == 0x05C4) : (d->vid == 0x045E && d->pid == 0x028E);
-        if (g.s.hhAutoHide && d->vid && collide) {
-            logf("Подключён второй геймпад той же модели — перезапускаю эмуляцию, чтобы скрыть оба");
-            stopEmu();
-            startEmu();
-            return;
-        }
+
+        // Не перезапускаем уже работающего игрока при подключении второго
+        // контроллера той же модели. Каждый слот получает отдельный виртуальный контроллер.
         if (g.s.hhAutoHide && d->vid) {
             sl.pending = true;
-            hideTargetsAsync({hideTargetOf(*d)}, "Скрываю второй геймпад", i);
+            hideTargetsAsync({hideTargetOf(*d)}, i == 0 ? "Скрываю геймпад игрока 1" : "Скрываю геймпад игрока 2", i);
         } else {
             startSlotNow(i);
         }
@@ -2147,6 +2148,11 @@ static void slotTick(int i) {
         return;
     }
     sl.sentNeutral = false;
+    const Uint64 batteryNow = SDL_GetTicks64();
+    if (batteryNow - d->batteryAt >= 1000) {
+        d->battery = SDL_JoystickCurrentPowerLevel(SDL_GameControllerGetJoystick(d->gc));
+        d->batteryAt = batteryNow;
+    }
     sl.st = readPad(d->gc, g.s);
     sl.emu.send(sl.st);
     updateLed(*d, sl);
@@ -2361,6 +2367,26 @@ static void pageHome() {
     for (int f = 0; f < 2; ++f) { in.tpDown[f] = vs().tpDown[f]; in.tpX[f] = vs().tpX[f]; in.tpY[f] = vs().tpY[f]; }
     in.caption = ad ? ad->name.c_str() : "";
     in.scale = g.scale;
+
+    // SDL2 сообщает категорию заряда, но не универсальный точный процент.
+    // Не рисуем фиктивные проценты, если контроллер не отдаёт точные данные.
+    if (ad) {
+        const char* batteryText = "данные недоступны";
+        ImU32 batteryColor = ui::col::muted;
+        switch (ad->battery) {
+            case SDL_JOYSTICK_POWER_EMPTY: batteryText = "разряжен"; batteryColor = ui::col::bad; break;
+            case SDL_JOYSTICK_POWER_LOW: batteryText = "низкий"; batteryColor = ui::col::warn; break;
+            case SDL_JOYSTICK_POWER_MEDIUM: batteryText = "средний"; batteryColor = ui::col::warn; break;
+            case SDL_JOYSTICK_POWER_FULL: batteryText = "высокий"; batteryColor = ui::col::good; break;
+            case SDL_JOYSTICK_POWER_WIRED: batteryText = "проводное питание"; batteryColor = ui::col::good; break;
+            default: break;
+        }
+        statusDot(batteryColor);
+        ImGui::Text("Заряд: %s", batteryText);
+        ImGui::SameLine(0, S(18));
+        ImGui::TextColored(V(ui::col::muted), "показан уровень, который сообщает сам контроллер");
+        ImGui::Dummy(ImVec2(1, S(3)));
+    }
 
     // ---- как показывать геймпад
     {
