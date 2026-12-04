@@ -6,8 +6,9 @@ Portable Windows x64 gamepad mapper (project source).
 
 Download the ready-to-use **Pad2System-win-x64.zip** from the repository's [GitHub Releases](https://github.com/reikidod/pad2system/releases).
 
-- Every successful push to `main` publishes a preview release.
-- Pushing a version tag such as `v1.0.0` publishes a stable release.
+- Every successful push to `main` publishes a versioned stable release (`v0.1.<build number>`).
+- Pushing a version tag such as `v1.0.0` publishes that stable version.
+- The executable embeds the matching release version so its built-in updater can compare versions correctly.
 - Pull requests build and validate the application but do not publish releases.
 - No need to download build artifacts from the Actions page.
 
@@ -16,6 +17,10 @@ Extract the ZIP to a folder and launch `Pad2System.exe`. Keep `portable.txt` bes
 ## Project naming
 
 The GitHub repository and produced executable are named **Pad2System**. The supplied C++ implementation still contains internal UI and data identifiers named **pad2steam**; these are preserved to avoid a risky broad rename.
+
+## In-app updates
+
+The application checks the latest stable GitHub Release at startup and from the **Обновление** page. When a newer version is available, choose **Обновить сейчас**. The updater downloads the release ZIP, waits for Pad2System to close, replaces only the executable, keeps the portable data folder intact, and starts the updated application.
 
 ## Portable mode and driver requirements
 
