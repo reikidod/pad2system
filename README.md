@@ -2,6 +2,10 @@
 
 Portable Windows gamepad mapper (project source).
 
+## Project naming
+
+The GitHub repository is named **Pad2System**. The supplied C++ source identifies the application internally as **pad2steam**; this initial upload preserves the supplied source names and behavior rather than performing a broad rename.
+
 ## Portable mode
 
 The application supports a portable data directory: when `portable.txt` is placed beside the executable, settings and profiles are stored beside the application rather than in the user's AppData directory. Keep the executable and its companion files together when moving the folder or using a USB drive.
