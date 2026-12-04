@@ -2,20 +2,31 @@
 
 ## Current source behavior
 
-`resolveDataDir()` checks for `portable.txt` beside the executable. If the marker exists, settings and profiles are stored beside the executable. Otherwise the application falls back to `%APPDATA%\\pad2steam`.
+`resolveDataDir()` checks for `portable.txt` beside the executable. If the marker exists, settings and profiles are stored beside the executable. Otherwise the application falls back to `%APPDATA%\pad2steam`.
 
-## Work required before a binary release
+## Implementation status
 
-1. Restore and pin exact build inputs: SDL2, Dear ImGui plus SDL2 backends, ViGEmClient SDK/library, and Windows SDK.
-2. Add a reproducible Windows x64 build definition (Visual Studio solution/project or CMake).
-3. Link or deploy all required non-system runtime DLLs beside the executable.
-4. Include `portable.txt` in the release folder.
-5. Verify settings and profiles are created beside the EXE when portable mode is enabled.
-6. Detect ViGEmBus as a required system driver; clearly mark HidHide as optional.
-7. Never install drivers silently. Explain administrator requirements and provide recovery/uninstall guidance.
-8. Test moving the entire folder between locations and running from a USB drive.
-9. Test read-only media behavior; provide a clear fallback or error instead of silently losing settings.
-10. Publish a ZIP containing the EXE, runtime DLLs, portable marker, documentation, and checksums. Include offline driver installers only where licensing permits.
+- [x] Add a Windows x64 CMake build definition.
+- [x] Pin SDL2, Dear ImGui and ViGEmClient source revisions.
+- [x] Add a Windows GitHub Actions build workflow and portable ZIP artifact staging.
+- [x] Include the portable marker in the staged artifact.
+- [x] Apply reliability fixes for duplicate SDL handles, installer/uninstaller wait failures, and HidHide cleanup.
+- [ ] Confirm a successful Windows CI build and inspect the resulting artifact.
+- [ ] Test settings and profiles beside the EXE when portable mode is enabled.
+- [ ] Test moving the entire folder between locations and running from a USB drive.
+- [ ] Test read-only media behavior; provide a clear fallback or error instead of silently losing settings.
+- [ ] Test controller detection and both Xbox 360 and DualShock 4 virtual-device creation.
+- [ ] Test HidHide optional install, hide/unhide, startup failure recovery and application shutdown.
+- [ ] Complete the project license and third-party redistribution review before publishing public binaries.
+- [ ] Publish a ZIP release only after all release acceptance checks pass.
+
+## Driver and dependency notes
+
+- SDL2 and Dear ImGui are linked statically.
+- ViGEmClient is compiled as a static client SDK. The upstream project is retired; the selected SDK revision is pinned in CMake.
+- ViGEmBus remains a required Windows system driver for virtual Xbox 360 / DualShock 4 devices.
+- HidHide is optional and is used only when physical-controller hiding is enabled.
+- Never install drivers silently. Explain administrator requirements and provide recovery/uninstall guidance.
 
 ## Release acceptance criteria
 
