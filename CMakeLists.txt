@@ -33,43 +33,51 @@ FetchContent_Declare(
     GIT_SHALLOW TRUE
 )
 
+FetchContent_MakeAvailable(SDL2)
+
 FetchContent_Declare(
-    DearImGui
+    dearimgui
     GIT_REPOSITORY https://github.com/ocornut/imgui.git
     GIT_TAG v1.91.8
     GIT_SHALLOW TRUE
 )
+FetchContent_GetProperties(dearimgui)
+if(NOT dearimgui_POPULATED)
+    FetchContent_Populate(dearimgui)
+endif()
 
 # ViGEmClient is retired upstream. Keep the exact SDK version fixed and
 # compile its static client source into this application.
 FetchContent_Declare(
-    ViGEmClient
+    vigemclient
     GIT_REPOSITORY https://github.com/nefarius/ViGEmClient.git
     GIT_TAG v1.16.18.0
     GIT_SHALLOW TRUE
 )
-
-FetchContent_MakeAvailable(SDL2 DearImGui ViGEmClient)
+FetchContent_GetProperties(vigemclient)
+if(NOT vigemclient_POPULATED)
+    FetchContent_Populate(vigemclient)
+endif()
 
 add_library(imgui STATIC
-    ${DearImGui_SOURCE_DIR}/imgui.cpp
-    ${DearImGui_SOURCE_DIR}/imgui_draw.cpp
-    ${DearImGui_SOURCE_DIR}/imgui_tables.cpp
-    ${DearImGui_SOURCE_DIR}/imgui_widgets.cpp
-    ${DearImGui_SOURCE_DIR}/backends/imgui_impl_sdl2.cpp
-    ${DearImGui_SOURCE_DIR}/backends/imgui_impl_sdlrenderer2.cpp
+    ${dearimgui_SOURCE_DIR}/imgui.cpp
+    ${dearimgui_SOURCE_DIR}/imgui_draw.cpp
+    ${dearimgui_SOURCE_DIR}/imgui_tables.cpp
+    ${dearimgui_SOURCE_DIR}/imgui_widgets.cpp
+    ${dearimgui_SOURCE_DIR}/backends/imgui_impl_sdl2.cpp
+    ${dearimgui_SOURCE_DIR}/backends/imgui_impl_sdlrenderer2.cpp
 )
 target_include_directories(imgui PUBLIC
-    ${DearImGui_SOURCE_DIR}
-    ${DearImGui_SOURCE_DIR}/backends
+    ${dearimgui_SOURCE_DIR}
+    ${dearimgui_SOURCE_DIR}/backends
 )
 target_link_libraries(imgui PUBLIC SDL2::SDL2-static)
 
 add_library(vigemclient STATIC
-    ${ViGEmClient_SOURCE_DIR}/src/ViGEmClient.cpp
+    ${vigemclient_SOURCE_DIR}/src/ViGEmClient.cpp
 )
 target_include_directories(vigemclient PUBLIC
-    ${ViGEmClient_SOURCE_DIR}/include
+    ${vigemclient_SOURCE_DIR}/include
 )
 target_link_libraries(vigemclient PUBLIC setupapi)
 
@@ -82,9 +90,9 @@ target_compile_definitions(Pad2System PRIVATE SDL_MAIN_HANDLED)
 target_compile_options(Pad2System PRIVATE /utf-8 /W4 /permissive-)
 target_include_directories(Pad2System PRIVATE
     src
-    ${DearImGui_SOURCE_DIR}
-    ${DearImGui_SOURCE_DIR}/backends
-    ${ViGEmClient_SOURCE_DIR}/include
+    ${dearimgui_SOURCE_DIR}
+    ${dearimgui_SOURCE_DIR}/backends
+    ${vigemclient_SOURCE_DIR}/include
 )
 target_link_libraries(Pad2System PRIVATE
     imgui
