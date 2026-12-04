@@ -1,0 +1,47 @@
+name: Windows x64 build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -S . -B build -A x64
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: Stage portable folder
+        shell: pwsh
+        run: |
+          $stage = "build/stage/Pad2System"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item "build/out/Pad2System.exe" $stage
+          Copy-Item "portable.txt" $stage
+          Copy-Item "README.md" $stage
+          Copy-Item "docs/PORTABLE_PLAN.md" $stage
+          Compress-Archive -Path "$stage/*" -DestinationPath "build/Pad2System-win-x64.zip" -Force
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pad2System-win-x64
+          path: build/Pad2System-win-x64.zip
+          if-no-files-found: error
+          retention-days: 14
