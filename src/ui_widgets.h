@@ -462,6 +462,14 @@ inline void drawIcon(ImDrawList* dl, int icon, ImVec2 c, float s, ImU32 color, f
             }
             break;
         }
+        case 9: {  // обновление
+            dl->AddCircle(c, s * 0.48f, color, 28, th);
+            dl->AddLine(ImVec2(c.x + s * 0.30f, c.y - s * 0.38f), ImVec2(c.x + s * 0.55f, c.y - s * 0.38f), color, th);
+            dl->AddLine(ImVec2(c.x + s * 0.55f, c.y - s * 0.38f), ImVec2(c.x + s * 0.55f, c.y - s * 0.12f), color, th);
+            dl->AddLine(ImVec2(c.x + s * 0.48f, c.y - s * 0.28f), ImVec2(c.x + s * 0.18f, c.y - s * 0.48f), color, th);
+            dl->AddLine(ImVec2(c.x + s * 0.18f, c.y - s * 0.48f), ImVec2(c.x - s * 0.18f, c.y - s * 0.42f), color, th);
+            break;
+        }
         case 8: {  // клавиатура
             dl->AddRect(ImVec2(c.x - s * 0.66f, c.y - s * 0.40f), ImVec2(c.x + s * 0.66f, c.y + s * 0.40f), color, s * 0.14f, 0, th);
             for (int r = 0; r < 2; ++r)
@@ -487,6 +495,7 @@ struct NavItem {
     const char* label;
     int icon;
     int badge;  // 0 — нет, 1 — предупреждение, 2 — ошибка
+    const char* group;
 };
 
 struct NavAnim {
@@ -503,7 +512,15 @@ inline int navSidebar(const char* id, const NavItem* items, int n, int selected,
     const float w = ImGui::GetContentRegionAvail().x;
     const float h = 44.0f * scale;
     ImGui::PushID(id);
+    const char* lastGroup = nullptr;
     for (int i = 0; i < n; ++i) {
+        if (items[i].group && (!lastGroup || std::strcmp(lastGroup, items[i].group) != 0)) {
+            if (lastGroup) ImGui::Dummy(ImVec2(1, 5.0f * scale));
+            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + 8.0f * scale);
+            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(col::muted), "%s", items[i].group);
+            ImGui::Dummy(ImVec2(1, 2.0f * scale));
+            lastGroup = items[i].group;
+        }
         ImVec2 p = ImGui::GetCursorScreenPos();
         ImGui::PushID(i);
         ImGui::InvisibleButton("item", ImVec2(w, h));
