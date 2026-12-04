@@ -34,6 +34,7 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <unordered_map>
 #include <vector>
 
 #pragma comment(lib, "winmm.lib")
@@ -349,15 +350,27 @@ struct PadFx {
     std::atomic<bool> ledFromGame{false};
 };
 
-static VOID CALLBACK onX360Notify(PVIGEM_CLIENT, PVIGEM_TARGET, UCHAR largeMotor, UCHAR smallMotor, UCHAR, LPVOID ud) {
-    PadFx* fx = static_cast<PadFx*>(ud);
+// ViGEmClient 1.16.x callbacks do not expose a user-data argument.
+// Resolve the per-target state through this registry instead.
+static std::mutex g_padFxMutex;
+static std::unordered_map<PVIGEM_TARGET, PadFx*> g_padFxByTarget;
+
+static PadFx* findPadFxLocked(PVIGEM_TARGET target) {
+    const auto it = g_padFxByTarget.find(target);
+    return it == g_padFxByTarget.end() ? nullptr : it->second;
+}
+
+static VOID CALLBACK onX360Notify(PVIGEM_CLIENT, PVIGEM_TARGET target, UCHAR largeMotor, UCHAR smallMotor, UCHAR) {
+    std::lock_guard<std::mutex> lock(g_padFxMutex);
+    PadFx* fx = findPadFxLocked(target);
     if (!fx) return;
     fx->rumbleL = largeMotor;
     fx->rumbleS = smallMotor;
 }
 
-static VOID CALLBACK onDs4Notify(PVIGEM_CLIENT, PVIGEM_TARGET, UCHAR largeMotor, UCHAR smallMotor, DS4_LIGHTBAR_COLOR lightbar, LPVOID ud) {
-    PadFx* fx = static_cast<PadFx*>(ud);
+static VOID CALLBACK onDs4Notify(PVIGEM_CLIENT, PVIGEM_TARGET target, UCHAR largeMotor, UCHAR smallMotor, DS4_LIGHTBAR_COLOR lightbar) {
+    std::lock_guard<std::mutex> lock(g_padFxMutex);
+    PadFx* fx = findPadFxLocked(target);
     if (!fx) return;
     fx->rumbleL = largeMotor;
     fx->rumbleS = smallMotor;
@@ -522,8 +535,12 @@ struct Emu {
             std::snprintf(buf, sizeof buf, "Не удалось создать виртуальный геймпад (код 0x%08X).", (unsigned)err);
             return buf;
         }
-        if (asDs4) vigem_target_ds4_register_notification(client, target, onDs4Notify, &fx);
-        else vigem_target_x360_register_notification(client, target, onX360Notify, &fx);
+        {
+            std::lock_guard<std::mutex> lock(g_padFxMutex);
+            g_padFxByTarget[target] = &fx;
+        }
+        if (asDs4) vigem_target_ds4_register_notification(client, target, onDs4Notify);
+        else vigem_target_x360_register_notification(client, target, onX360Notify);
         ds4 = asDs4;
         haveLast = false;
         running = true;
@@ -532,6 +549,12 @@ struct Emu {
 
     void stop() {
         if (!running) return;
+        if (ds4) vigem_target_ds4_unregister_notification(target);
+        else vigem_target_x360_unregister_notification(target);
+        {
+            std::lock_guard<std::mutex> lock(g_padFxMutex);
+            g_padFxByTarget.erase(target);
+        }
         vigem_target_remove(client, target);
         vigem_target_free(target);
         vigem_disconnect(client);
