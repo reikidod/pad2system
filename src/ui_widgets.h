@@ -4,6 +4,7 @@
 //   * segmented    — переключатель из двух вариантов
 //   * иконки меню
 #pragma once
+#include <cstring>
 #include "imgui.h"
 
 #include <algorithm>
