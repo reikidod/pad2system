@@ -1,33 +1,29 @@
 # Pad2System
 
-Portable Windows gamepad mapper (project source).
+Portable Windows x64 gamepad mapper (project source).
 
 ## Project naming
 
-The GitHub repository is named **Pad2System**. The supplied C++ source identifies the application internally as **pad2steam**; this initial upload preserves the supplied source names and behavior rather than performing a broad rename.
+The GitHub repository and produced executable are named **Pad2System**. The supplied C++ implementation still contains internal UI and data identifiers named **pad2steam**; these are preserved to avoid a risky broad rename.
 
 ## Portable mode
 
-The application supports a portable data directory: when `portable.txt` is placed beside the executable, settings and profiles are stored beside the application rather than in the user's AppData directory. Keep the executable and its companion files together when moving the folder or using a USB drive.
+Place `portable.txt` beside `Pad2System.exe`. Settings and profiles are then stored beside the executable rather than in `%APPDATA%\pad2steam`. Keep the executable and its companion files together when moving the folder or using a USB drive.
 
 **Portable does not mean driver-free.** Virtual Xbox 360 / DualShock 4 emulation requires ViGEmBus installed in Windows. HidHide is optional and is used only when physical-controller hiding is enabled. Driver installation changes system state and requires administrator approval; these drivers cannot be made portable by copying files beside the application.
 
-## Repository status
+## Build
 
-This repository is being populated from the source files supplied for this project. The current commit contains source and packaging documentation; it is not yet a ready-to-run binary release.
+A Windows x64 CMake build definition and GitHub Actions workflow are now included. See [docs/BUILDING.md](docs/BUILDING.md) for the Visual Studio 2022 toolchain and build commands.
 
-A reproducible Windows x64 build still needs the exact dependency versions and build configuration for SDL2, Dear ImGui (including SDL2 backends), ViGEmClient, and the Windows SDK. Do not treat source files or the source ZIP as a compiled application.
+The build fetches pinned source revisions of SDL2, Dear ImGui and ViGEmClient. ViGEmClient is retired upstream; it is compiled statically as the application's client SDK. ViGEmBus remains a separate Windows driver requirement.
 
-## Build and release goals
+## Current validation status
 
-- Build a Windows x64 executable reproducibly.
-- Bundle non-system runtime DLLs next to the executable.
-- Include `portable.txt` in the release directory.
-- Store profiles/settings in the portable folder.
-- Detect required ViGEmBus and optional HidHide, with clear setup/recovery messaging.
-- Publish a ZIP release that runs without an application installer.
-- Validate on a clean Windows 10/11 x64 system before calling a release tested.
+The build configuration and CI workflow have been added, but no successful Windows CI result or runtime validation has yet been confirmed. Do not treat the repository source or a CI artifact as a tested release until controller detection, virtual-device creation, HidHide recovery, settings persistence and folder relocation have been tested on Windows 10/11 x64.
 
-## License
+No application release is published yet.
 
-No license was supplied with the source files. Until a license is added by the project owner, this repository does not grant permission to redistribute or modify the code.
+## Licensing
+
+No license was supplied for the original application source. Third-party dependency licenses remain with their respective upstream projects. A project-level license and redistribution review are required before publishing public binary releases.
