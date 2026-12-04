@@ -3274,7 +3274,7 @@ static bool installUpdateAsync() {
             g_updateError = error;
             return;
         }
-        PostMessageW(GetActiveWindow(), WM_CLOSE, 0, 0);
+        SDL_Event quit{}; quit.type = SDL_QUIT; SDL_PushEvent(&quit);
     }).detach();
     return true;
 }
