@@ -1,6 +1,10 @@
 cmake_minimum_required(VERSION 3.24)
 
-project(Pad2System VERSION 0.1.0 LANGUAGES C CXX RC)
+if(NOT DEFINED PAD2SYSTEM_VERSION_OVERRIDE OR PAD2SYSTEM_VERSION_OVERRIDE STREQUAL "")
+    set(PAD2SYSTEM_VERSION_OVERRIDE "0.1.0")
+endif()
+
+project(Pad2System VERSION ${PAD2SYSTEM_VERSION_OVERRIDE} LANGUAGES C CXX RC)
 
 if(NOT WIN32 OR NOT MSVC)
     message(FATAL_ERROR "Pad2System currently supports Windows x64 with the MSVC toolchain only.")
