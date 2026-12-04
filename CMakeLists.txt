@@ -1,0 +1,115 @@
+cmake_minimum_required(VERSION 3.24)
+
+project(Pad2System VERSION 0.1.0 LANGUAGES C CXX RC)
+
+if(NOT WIN32 OR NOT MSVC)
+    message(FATAL_ERROR "Pad2System currently supports Windows x64 with the MSVC toolchain only.")
+endif()
+
+if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
+    message(FATAL_ERROR "Only 64-bit Windows builds are supported.")
+endif()
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
+include(FetchContent)
+
+# Static SDL2 keeps the release folder free from SDL runtime DLLs.
+set(SDL_SHARED OFF CACHE BOOL "" FORCE)
+set(SDL_STATIC ON CACHE BOOL "" FORCE)
+set(SDL_TEST OFF CACHE BOOL "" FORCE)
+set(SDL_TESTS OFF CACHE BOOL "" FORCE)
+set(SDL_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(SDL_INSTALL OFF CACHE BOOL "" FORCE)
+set(SDL_FORCE_STATIC_VCRT ON CACHE BOOL "" FORCE)
+
+FetchContent_Declare(
+    SDL2
+    GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
+    GIT_TAG release-2.30.11
+    GIT_SHALLOW TRUE
+)
+
+FetchContent_Declare(
+    DearImGui
+    GIT_REPOSITORY https://github.com/ocornut/imgui.git
+    GIT_TAG v1.91.8
+    GIT_SHALLOW TRUE
+)
+
+# ViGEmClient is retired upstream. Keep the exact SDK version fixed and
+# compile its static client source into this application.
+FetchContent_Declare(
+    ViGEmClient
+    GIT_REPOSITORY https://github.com/nefarius/ViGEmClient.git
+    GIT_TAG v1.16.18.0
+    GIT_SHALLOW TRUE
+)
+
+FetchContent_MakeAvailable(SDL2 DearImGui ViGEmClient)
+
+add_library(imgui STATIC
+    ${DearImGui_SOURCE_DIR}/imgui.cpp
+    ${DearImGui_SOURCE_DIR}/imgui_draw.cpp
+    ${DearImGui_SOURCE_DIR}/imgui_tables.cpp
+    ${DearImGui_SOURCE_DIR}/imgui_widgets.cpp
+    ${DearImGui_SOURCE_DIR}/backends/imgui_impl_sdl2.cpp
+    ${DearImGui_SOURCE_DIR}/backends/imgui_impl_sdlrenderer2.cpp
+)
+target_include_directories(imgui PUBLIC
+    ${DearImGui_SOURCE_DIR}
+    ${DearImGui_SOURCE_DIR}/backends
+)
+target_link_libraries(imgui PUBLIC SDL2::SDL2-static)
+
+add_library(vigemclient STATIC
+    ${ViGEmClient_SOURCE_DIR}/src/ViGEmClient.cpp
+)
+target_include_directories(vigemclient PUBLIC
+    ${ViGEmClient_SOURCE_DIR}/include
+)
+target_link_libraries(vigemclient PUBLIC setupapi)
+
+add_executable(Pad2System WIN32
+    src/main.cpp
+    src/pad2steam.rc
+)
+
+target_compile_definitions(Pad2System PRIVATE SDL_MAIN_HANDLED)
+target_compile_options(Pad2System PRIVATE /utf-8 /W4 /permissive-)
+target_include_directories(Pad2System PRIVATE
+    src
+    ${DearImGui_SOURCE_DIR}
+    ${DearImGui_SOURCE_DIR}/backends
+    ${ViGEmClient_SOURCE_DIR}/include
+)
+target_link_libraries(Pad2System PRIVATE
+    imgui
+    SDL2::SDL2-static
+    vigemclient
+    bcrypt
+    bluetoothapis
+    shell32
+    shlwapi
+    urlmon
+    winmm
+    setupapi
+    ole32
+    advapi32
+    user32
+    gdi32
+    comctl32
+    version
+)
+
+# main.cpp deliberately uses the standard C main() entry point.
+target_link_options(Pad2System PRIVATE /ENTRY:mainCRTStartup)
+set_target_properties(Pad2System PROPERTIES
+    OUTPUT_NAME "Pad2System"
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/out"
+    RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}/out"
+    RUNTIME_OUTPUT_DIRECTORY_DEBUG "${CMAKE_BINARY_DIR}/out"
+)
