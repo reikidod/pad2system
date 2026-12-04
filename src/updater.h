@@ -1,0 +1,182 @@
+#pragma once
+
+#include <windows.h>
+#include <winhttp.h>
+#include <urlmon.h>
+#include <filesystem>
+#include <fstream>
+#include <string>
+#include <vector>
+#include <algorithm>
+#include <cwctype>
+
+namespace pad2update {
+namespace fs = std::filesystem;
+
+struct Result {
+    bool ok = false;
+    bool available = false;
+    std::string version;
+    std::wstring downloadUrl;
+    std::string error;
+};
+
+inline std::string utf8(const std::wstring& value) {
+    if (value.empty()) return {};
+    int n = WideCharToMultiByte(CP_UTF8, 0, value.data(), (int)value.size(), nullptr, 0, nullptr, nullptr);
+    std::string out((size_t)n, '\0');
+    WideCharToMultiByte(CP_UTF8, 0, value.data(), (int)value.size(), out.data(), n, nullptr, nullptr);
+    return out;
+}
+
+inline std::wstring widen(const std::string& value) {
+    if (value.empty()) return {};
+    int n = MultiByteToWideChar(CP_UTF8, 0, value.data(), (int)value.size(), nullptr, 0);
+    std::wstring out((size_t)n, L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, value.data(), (int)value.size(), out.data(), n);
+    return out;
+}
+
+inline bool httpGet(const wchar_t* host, const wchar_t* path, std::string& body, std::string& error) {
+    HINTERNET session = WinHttpOpen(L"Pad2System-Updater/1.0", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+                                    WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    if (!session) { error = "Не удалось инициализировать сетевое соединение"; return false; }
+    WinHttpSetTimeouts(session, 7000, 7000, 10000, 15000);
+    HINTERNET connection = WinHttpConnect(session, host, INTERNET_DEFAULT_HTTPS_PORT, 0);
+    if (!connection) { WinHttpCloseHandle(session); error = "Не удалось подключиться к GitHub"; return false; }
+    HINTERNET request = WinHttpOpenRequest(connection, L"GET", path, nullptr, WINHTTP_NO_REFERER,
+                                           WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE);
+    if (!request) {
+        WinHttpCloseHandle(connection); WinHttpCloseHandle(session);
+        error = "Не удалось создать HTTP-запрос"; return false;
+    }
+    WinHttpAddRequestHeaders(request, L"Accept: application/vnd.github+json\r\n", -1, WINHTTP_ADDREQ_FLAG_ADD);
+    bool ok = WinHttpSendRequest(request, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0)
+           && WinHttpReceiveResponse(request, nullptr);
+    DWORD status = 0, statusSize = sizeof(status);
+    if (ok) ok = WinHttpQueryHeaders(request, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+                                     WINHTTP_HEADER_NAME_BY_INDEX, &status, &statusSize, WINHTTP_NO_HEADER_INDEX)
+              && status >= 200 && status < 300;
+    if (ok) {
+        for (;;) {
+            DWORD available = 0;
+            if (!WinHttpQueryDataAvailable(request, &available) || !available) break;
+            std::vector<char> chunk(available);
+            DWORD read = 0;
+            if (!WinHttpReadData(request, chunk.data(), available, &read)) { ok = false; break; }
+            body.append(chunk.data(), read);
+        }
+    }
+    WinHttpCloseHandle(request); WinHttpCloseHandle(connection); WinHttpCloseHandle(session);
+    if (!ok) error = status ? ("GitHub вернул HTTP " + std::to_string(status)) : "Не удалось получить ответ GitHub";
+    return ok;
+}
+
+inline std::string jsonStringAfter(const std::string& json, size_t from, const std::string& key) {
+    const std::string marker = "\"" + key + "\"";
+    size_t p = json.find(marker, from);
+    if (p == std::string::npos) return {};
+    p = json.find(':', p + marker.size());
+    if (p == std::string::npos) return {};
+    p = json.find('"', p + 1);
+    if (p == std::string::npos) return {};
+    size_t e = json.find('"', p + 1);
+    if (e == std::string::npos) return {};
+    return json.substr(p + 1, e - p - 1);
+}
+
+inline std::vector<int> versionParts(std::string v) {
+    if (!v.empty() && (v[0] == 'v' || v[0] == 'V')) v.erase(v.begin());
+    std::vector<int> out;
+    size_t p = 0;
+    while (p < v.size()) {
+        size_t e = v.find('.', p);
+        std::string part = v.substr(p, e == std::string::npos ? e : e - p);
+        size_t end = part.find_first_not_of("0123456789");
+        if (end != std::string::npos) part.resize(end);
+        if (part.empty()) break;
+        try { out.push_back(std::stoi(part)); } catch (...) { break; }
+        if (e == std::string::npos) break;
+        p = e + 1;
+    }
+    return out;
+}
+
+inline bool newer(const std::string& remote, const std::string& current) {
+    auto a = versionParts(remote), b = versionParts(current);
+    if (a.empty()) return false;
+    for (size_t i = 0; i < std::max(a.size(), b.size()); ++i) {
+        int x = i < a.size() ? a[i] : 0;
+        int y = i < b.size() ? b[i] : 0;
+        if (x != y) return x > y;
+    }
+    return false;
+}
+
+inline Result check(const std::string& currentVersion) {
+    Result r;
+    std::string json;
+    if (!httpGet(L"api.github.com", L"/repos/reikidod/pad2system/releases/latest", json, r.error)) return r;
+    r.version = jsonStringAfter(json, 0, "tag_name");
+    if (r.version.empty()) { r.error = "В ответе GitHub не найдена версия релиза"; return r; }
+
+    const size_t assets = json.find("\"assets\"");
+    const size_t name = json.find("\"name\":\"Pad2System-win-x64.zip\"", assets);
+    if (assets == std::string::npos || name == std::string::npos) {
+        r.error = "В последнем релизе отсутствует Pad2System-win-x64.zip";
+        return r;
+    }
+    const size_t url = json.find("\"browser_download_url\"", name);
+    if (url == std::string::npos) { r.error = "Не найдена ссылка на архив обновления"; return r; }
+    std::string link = jsonStringAfter(json, url, "browser_download_url");
+    if (link.empty()) { r.error = "Не удалось прочитать ссылку на обновление"; return r; }
+    r.downloadUrl = widen(link);
+    r.available = newer(r.version, currentVersion);
+    r.ok = true;
+    return r;
+}
+
+inline bool install(const std::wstring& downloadUrl, const fs::path& exePath, DWORD processId, std::string& error) {
+    const fs::path temp = fs::temp_directory_path() / L"Pad2SystemUpdate";
+    std::error_code ec;
+    fs::create_directories(temp, ec);
+    const fs::path archive = temp / L"Pad2System-win-x64.zip";
+    const fs::path script = temp / L"apply-update.ps1";
+    if (URLDownloadToFileW(nullptr, downloadUrl.c_str(), archive.c_str(), 0, nullptr) != S_OK) {
+        error = "Не удалось скачать архив обновления";
+        return false;
+    }
+
+    std::ofstream ps(script, std::ios::binary | std::ios::trunc);
+    if (!ps) { error = "Не удалось создать сценарий установки обновления"; return false; }
+    ps << "$ErrorActionPreference = 'Stop'\n"
+       << "$archive = '" << archive.wstring() << "'\n"
+       << "$target = '" << exePath.wstring() << "'\n"
+       << "$pidToWait = " << processId << "\n"
+       << "$work = Join-Path $env:TEMP ('Pad2SystemStage-' + [guid]::NewGuid().ToString())\n"
+       << "try {\n"
+       << "  while (Get-Process -Id $pidToWait -ErrorAction SilentlyContinue) { Start-Sleep -Milliseconds 400 }\n"
+       << "  Expand-Archive -LiteralPath $archive -DestinationPath $work -Force\n"
+       << "  $newExe = Join-Path $work 'Pad2System.exe'\n"
+       << "  if (!(Test-Path -LiteralPath $newExe)) { throw 'Pad2System.exe not found in release archive' }\n"
+       << "  $backup = $target + '.previous'\n"
+       << "  if (Test-Path -LiteralPath $target) { Copy-Item -LiteralPath $target -Destination $backup -Force }\n"
+       << "  Copy-Item -LiteralPath $newExe -Destination $target -Force\n"
+       << "  Start-Process -FilePath $target\n"
+       << "} catch { if (Test-Path -LiteralPath $backup) { Copy-Item -LiteralPath $backup -Destination $target -Force }; exit 1 }\n"
+       << "finally { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue; Remove-Item -LiteralPath $archive -Force -ErrorAction SilentlyContinue }\n";
+    ps.close();
+
+    std::wstring command = L"powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \""
+                         + script.wstring() + L"\"";
+    STARTUPINFOW si{}; si.cb = sizeof(si);
+    PROCESS_INFORMATION pi{};
+    std::vector<wchar_t> cmd(command.begin(), command.end()); cmd.push_back(L'\0');
+    if (!CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) {
+        error = "Не удалось запустить процесс установки обновления";
+        return false;
+    }
+    CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+    return true;
+}
+} // namespace pad2update
