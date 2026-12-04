@@ -147,16 +147,19 @@ inline bool install(const std::wstring& downloadUrl, const fs::path& exePath, DW
         return false;
     }
 
-    auto psQuote = [](std::wstring value) {
+    auto psQuote = [](const std::wstring& value) {
         std::wstring escaped;
-        for (wchar_t ch : value) { escaped += ch; if (ch == L'\\'') escaped += L'\\''; }
+        for (wchar_t ch : value) { escaped += ch; if (ch == 39) escaped += static_cast<wchar_t>(39); }
         return escaped;
     };
+    const std::string archivePath = utf8(psQuote(archive.wstring()));
+    const std::string targetPath = utf8(psQuote(exePath.wstring()));
     std::ofstream ps(script, std::ios::binary | std::ios::trunc);
     if (!ps) { error = "Не удалось создать сценарий установки обновления"; return false; }
+    ps.write("\xEF\xBB\xBF", 3);
     ps << "$ErrorActionPreference = 'Stop'\n"
-       << "$archive = '" << archive.wstring() << "'\n"
-       << "$target = '" << exePath.wstring() << "'\n"
+       << "$archive = '" << archivePath << "'\n"
+       << "$target = '" << targetPath << "'\n"
        << "$pidToWait = " << processId << "\n"
        << "$work = Join-Path $env:TEMP ('Pad2SystemStage-' + [guid]::NewGuid().ToString())\n"
        << "try {\n"
