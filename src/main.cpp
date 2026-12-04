@@ -2137,7 +2137,14 @@ static void padOffStep(const Dev& d, int idx) {
 static void slotTick(int i) {
     Slot& sl = g.slot[i];
     Dev* d = devOf(i);
-    if (d) padOffStep(*d, i);  // комбинация отключения работает и в паузе
+    if (d) {
+        padOffStep(*d, i);  // комбинация отключения работает и в паузе
+        const Uint64 batteryNow = SDL_GetTicks64();
+        if (batteryNow - d->batteryAt >= 1000) {
+            d->battery = SDL_JoystickCurrentPowerLevel(SDL_GameControllerGetJoystick(d->gc));
+            d->batteryAt = batteryNow;
+        }
+    }
     if (!d || sl.paused) {     // нет геймпада или «отключён» горячей клавишей: Steam получает нейтральное состояние
         if (tc.clickHeld && g_tcOwner == i) { sendMouse(MOUSEEVENTF_LEFTUP); tc.clickHeld = false; }
         if (!sl.sentNeutral) {
@@ -2148,11 +2155,6 @@ static void slotTick(int i) {
         return;
     }
     sl.sentNeutral = false;
-    const Uint64 batteryNow = SDL_GetTicks64();
-    if (batteryNow - d->batteryAt >= 1000) {
-        d->battery = SDL_JoystickCurrentPowerLevel(SDL_GameControllerGetJoystick(d->gc));
-        d->batteryAt = batteryNow;
-    }
     sl.st = readPad(d->gc, g.s);
     sl.emu.send(sl.st);
     updateLed(*d, sl);
