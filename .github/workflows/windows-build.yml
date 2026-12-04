@@ -19,7 +19,14 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Configure
-        run: cmake -S . -B build -A x64
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF -like "refs/tags/v*") {
+            $version = $env:GITHUB_REF_NAME.Substring(1)
+          } else {
+            $version = "0.1.$env:GITHUB_RUN_NUMBER"
+          }
+          cmake -S . -B build -A x64 "-DPAD2SYSTEM_VERSION_OVERRIDE=$version"
 
       - name: Build
         run: cmake --build build --config Release --parallel
@@ -35,14 +42,15 @@ jobs:
           Copy-Item "docs/PORTABLE_PLAN.md" $stage
           Compress-Archive -Path "$stage/*" -DestinationPath "build/Pad2System-win-x64.zip" -Force
 
-      - name: Publish preview release
+      - name: Publish versioned release
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: preview-${{ github.run_number }}
+          tag_name: v0.1.${{ github.run_number }}
           target_commitish: ${{ github.sha }}
-          name: "Pad2System Preview #${{ github.run_number }}"
-          prerelease: true
+          name: "Pad2System v0.1.${{ github.run_number }}"
+          prerelease: false
+          make_latest: true
           generate_release_notes: true
           files: build/Pad2System-win-x64.zip
 
