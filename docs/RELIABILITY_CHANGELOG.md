@@ -1,18 +1,11 @@
-pad2steam — reliability patch
+# Reliability changes
 
-Changed:
-1. Close duplicate SDL_GameController handles in addDevice() to prevent a handle leak.
-2. Cancel pending HidHide startup cleanly in stopEmu(); queue unhide after any in-flight hide operation.
-3. Clear stale start-after-hide signals when stopping or completing startup.
-4. If virtual controller creation fails after HidHide, queue restoration of physical controllers.
-5. Handle installer/uninstaller wait timeouts explicitly instead of reporting STILL_ACTIVE as an exit code.
+The reliability changes listed below were applied directly to `src/main.cpp` on the `main` branch.
 
-Files:
-- main.cpp: patched
-- ui_widgets.h: unchanged
-- pad2steam.rc: unchanged
+1. **Duplicate SDL controller handle:** if SDL reports a controller already present, close the newly opened handle before returning.
+2. **Installer timeout:** detect a 10-minute timeout and a failed wait operation; close the process handle and report a clear error instead of reading an exit code from a still-running process.
+3. **Uninstaller timeout:** apply the same wait-result handling to dependency removal.
+4. **Virtual-device startup failure:** if HidHide has hidden physical controllers and virtual-device creation fails, queue unhide and system refresh.
+5. **Stop during pending HidHide operation:** clear pending-start state and queue cleanup after the worker's current serialized operation, even when emulation has not started yet.
 
-Validation:
-- Structural brace check passed.
-- Verified patch markers and both timeout branches.
-- A Windows build/runtime test was not possible in this environment because the Windows SDK, SDL2, Dear ImGui, and ViGEm build dependencies are not present.
+The old `patches/reliability.patch` file is retained for historical reference only. Its context did not match the repository source and it must not be applied with `git apply`.
