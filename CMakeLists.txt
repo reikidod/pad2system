@@ -86,7 +86,7 @@ add_executable(Pad2System WIN32
     src/pad2steam.rc
 )
 
-target_compile_definitions(Pad2System PRIVATE SDL_MAIN_HANDLED)
+target_compile_definitions(Pad2System PRIVATE SDL_MAIN_HANDLED PAD2SYSTEM_VERSION="${PROJECT_VERSION}")
 target_compile_options(Pad2System PRIVATE /utf-8 /W4 /permissive-)
 target_include_directories(Pad2System PRIVATE
     src
@@ -111,6 +111,7 @@ target_link_libraries(Pad2System PRIVATE
     gdi32
     comctl32
     version
+    winhttp
 )
 
 # main.cpp deliberately uses the standard C main() entry point.
