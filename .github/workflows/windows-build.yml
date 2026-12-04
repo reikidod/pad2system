@@ -41,7 +41,7 @@ jobs:
         with:
           tag_name: preview-${{ github.run_number }}
           target_commitish: ${{ github.sha }}
-          name: Pad2System Preview #${{ github.run_number }}
+          name: "Pad2System Preview #${{ github.run_number }}"
           prerelease: true
           generate_release_notes: true
           files: build/Pad2System-win-x64.zip
