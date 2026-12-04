@@ -35,18 +35,15 @@ jobs:
           Copy-Item "docs/PORTABLE_PLAN.md" $stage
           Compress-Archive -Path "$stage/*" -DestinationPath "build/Pad2System-win-x64.zip" -Force
 
-      - name: Upload CI artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: Pad2System-win-x64
-          path: build/Pad2System-win-x64.zip
-          if-no-files-found: error
-          retention-days: 14
-
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/')
+        if: github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
-          name: Pad2System ${{ github.ref_name }}
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('preview-{0}', github.run_number) }}
+          target_commitish: ${{ github.sha }}
+          name: ${{ startsWith(github.ref, 'refs/tags/') && format('Pad2System {0}', github.ref_name) || format('Pad2System Preview #{0}', github.run_number) }}
+          prerelease: ${{ !startsWith(github.ref, 'refs/tags/') }}
+          make_latest: ${{ startsWith(github.ref, 'refs/tags/') }}
           generate_release_notes: true
+          overwrite_files: true
           files: build/Pad2System-win-x64.zip
