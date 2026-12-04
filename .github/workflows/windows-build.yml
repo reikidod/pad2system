@@ -35,15 +35,25 @@ jobs:
           Copy-Item "docs/PORTABLE_PLAN.md" $stage
           Compress-Archive -Path "$stage/*" -DestinationPath "build/Pad2System-win-x64.zip" -Force
 
-      - name: Publish GitHub Release
-        if: github.event_name == 'push'
+      - name: Publish preview release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('preview-{0}', github.run_number) }}
+          tag_name: preview-${{ github.run_number }}
           target_commitish: ${{ github.sha }}
-          name: ${{ startsWith(github.ref, 'refs/tags/') && format('Pad2System {0}', github.ref_name) || format('Pad2System Preview #{0}', github.run_number) }}
-          prerelease: ${{ !startsWith(github.ref, 'refs/tags/') }}
-          make_latest: ${{ startsWith(github.ref, 'refs/tags/') }}
+          name: Pad2System Preview #${{ github.run_number }}
+          prerelease: true
           generate_release_notes: true
-          overwrite_files: true
+          files: build/Pad2System-win-x64.zip
+
+      - name: Publish stable release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          target_commitish: ${{ github.sha }}
+          name: Pad2System ${{ github.ref_name }}
+          prerelease: false
+          make_latest: true
+          generate_release_notes: true
           files: build/Pad2System-win-x64.zip
