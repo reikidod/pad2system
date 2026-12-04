@@ -692,8 +692,12 @@ static void addDevice(int index) {
     SDL_GameController* gc = SDL_GameControllerOpen(index);
     if (!gc) return;
     SDL_JoystickID id = SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(gc));
-    for (auto& d : g.devs)
-        if (d.id == id) return; // уже есть
+    for (auto& d : g.devs) {
+        if (d.id == id) {
+            SDL_GameControllerClose(gc);
+            return; // уже есть — закрываем повторно открытый SDL handle
+        }
+    }
     // Виртуальный геймпад, созданный нами, тоже виден системе — его игнорируем.
     if (emuRunning() && SDL_GetTicks64() - g.emuStartedAt < 4000) {
         SDL_GameControllerClose(gc);
@@ -1358,7 +1362,20 @@ static void installDependency(int i, const std::wstring& customDir) {
         setDep(i, DP_ERROR, e == ERROR_CANCELLED ? "Установка отменена." : "Не удалось запустить установщик.");
         return;
     }
-    WaitForSingleObject(sei.hProcess, 10 * 60 * 1000);
+    const DWORD waitResult = WaitForSingleObject(sei.hProcess, 10 * 60 * 1000);
+    if (waitResult == WAIT_TIMEOUT) {
+        CloseHandle(sei.hProcess);
+        setDep(i, DP_ERROR, "Установка выполняется слишком долго. Проверьте состояние компонента в Windows.");
+        logAsync("%s: превышено время ожидания установщика (10 минут)", d.title);
+        return;
+    }
+    if (waitResult != WAIT_OBJECT_0) {
+        const DWORD waitError = GetLastError();
+        CloseHandle(sei.hProcess);
+        setDep(i, DP_ERROR, "Не удалось дождаться завершения установщика.");
+        logAsync("%s: ошибка ожидания установщика (%lu)", d.title, (unsigned long)waitError);
+        return;
+    }
     DWORD ec2 = 1;
     GetExitCodeProcess(sei.hProcess, &ec2);
     CloseHandle(sei.hProcess);
@@ -1413,7 +1430,20 @@ static void uninstallDependency(int i) {
         setDep(i, DP_ERROR, GetLastError() == ERROR_CANCELLED ? "Удаление отменено." : "Не удалось запустить удаление.");
         return;
     }
-    WaitForSingleObject(sei.hProcess, 10 * 60 * 1000);
+    const DWORD waitResult = WaitForSingleObject(sei.hProcess, 10 * 60 * 1000);
+    if (waitResult == WAIT_TIMEOUT) {
+        CloseHandle(sei.hProcess);
+        setDep(i, DP_ERROR, "Удаление выполняется слишком долго. Проверьте состояние компонента в Windows.");
+        logAsync("%s: превышено время ожидания деинсталлятора (10 минут)", d.title);
+        return;
+    }
+    if (waitResult != WAIT_OBJECT_0) {
+        const DWORD waitError = GetLastError();
+        CloseHandle(sei.hProcess);
+        setDep(i, DP_ERROR, "Не удалось дождаться завершения удаления.");
+        logAsync("%s: ошибка ожидания деинсталлятора (%lu)", d.title, (unsigned long)waitError);
+        return;
+    }
     DWORD code = 1;
     GetExitCodeProcess(sei.hProcess, &code);
     CloseHandle(sei.hProcess);
@@ -1502,9 +1532,18 @@ static void startSlotNow(int i) {
 
 static void startEmuNow() {
     g.starting = false;
+    g_startAfterHide = false;
     g.lastError.clear();
     startSlotNow(0);
     if (g.lastError.empty() && slotCount() > 1 && devOf(1)) startSlotNow(1);
+
+    // Не оставляем физические устройства скрытыми, если создание виртуального устройства завершилось ошибкой.
+    if (!g.lastError.empty() && g_hiddenCount.load() > 0) {
+        g_worker.post("Возвращаю геймпад после ошибки запуска", [] {
+            hhUnhideAll();
+            sysRefreshNow();
+        });
+    }
 }
 
 static void hideTargetsAsync(std::vector<HideTarget> targets, const char* title, int readySlot) {
@@ -1556,13 +1595,17 @@ static void startEmu() {
 }
 
 static void stopEmu() {
+    const bool cancelPendingStart = g.starting;
     g.starting = false;
+    g_startAfterHide = false;
     g_slotReady = 0;
     for (auto& sl : g.slot) { sl.paused = false; sl.pending = false; sl.sentNeutral = false; }
-    if (!emuRunning()) return;
+    const bool hadEmulation = emuRunning();
     for (auto& sl : g.slot) sl.emu.stop();
-    logf("Эмуляция остановлена");
-    if (g_hiddenCount.load() > 0) {
+    if (hadEmulation) logf("Эмуляция остановлена");
+
+    // Worker выполняет задачи последовательно: очистка встанет после текущего HidHide.
+    if (cancelPendingStart || g_hiddenCount.load() > 0) {
         g_worker.post("Возвращаю геймпад", [] {
             hhUnhideAll();
             logAsync("HidHide: геймпад снова виден системе");
