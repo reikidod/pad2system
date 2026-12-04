@@ -121,7 +121,7 @@ inline Result check(const std::string& currentVersion) {
     if (r.version.empty()) { r.error = "В ответе GitHub не найдена версия релиза"; return r; }
 
     const size_t assets = json.find("\"assets\"");
-    const size_t name = json.find("\"name\":\"Pad2System-win-x64.zip\"", assets);
+    const size_t name = json.find("\"Pad2System-win-x64.zip\"", assets);
     if (assets == std::string::npos || name == std::string::npos) {
         r.error = "В последнем релизе отсутствует Pad2System-win-x64.zip";
         return r;
@@ -147,6 +147,11 @@ inline bool install(const std::wstring& downloadUrl, const fs::path& exePath, DW
         return false;
     }
 
+    auto psQuote = [](std::wstring value) {
+        std::wstring escaped;
+        for (wchar_t ch : value) { escaped += ch; if (ch == L'\\'') escaped += L'\\''; }
+        return escaped;
+    };
     std::ofstream ps(script, std::ios::binary | std::ios::trunc);
     if (!ps) { error = "Не удалось создать сценарий установки обновления"; return false; }
     ps << "$ErrorActionPreference = 'Stop'\n"
