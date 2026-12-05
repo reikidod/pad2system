@@ -2359,7 +2359,7 @@ static void axisIndicator(const char* label, float value) {
     ImGui::Text("%s %+.2f", label, value);
     ImGui::SameLine(0, S(6));
     const ImVec2 p = ImGui::GetCursorScreenPos();
-    const float w = S(76), h = S(7), center = p.x + w * 0.5f;
+    const float w = S(52), h = S(7), center = p.x + w * 0.5f;
     ImGui::Dummy(ImVec2(w, h));
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const ImVec2 a(p.x, p.y), b(p.x + w, p.y + h);
@@ -2597,13 +2597,13 @@ static void pageHome() {
         ImGui::Dummy(ImVec2(1, S(3)));
         ImGui::TextColored(V(ui::col::muted), "Стики");
         ImGui::SameLine(0, S(12));
-        axisIndicator("L X", vs().st.lx);
+        axisIndicator("LX", vs().st.lx);
         ImGui::SameLine(0, S(14));
-        axisIndicator("L Y", vs().st.ly);
+        axisIndicator("LY", vs().st.ly);
         ImGui::SameLine(0, S(20));
-        axisIndicator("R X", vs().st.rx);
+        axisIndicator("RX", vs().st.rx);
         ImGui::SameLine(0, S(14));
-        axisIndicator("R Y", vs().st.ry);
+        axisIndicator("RY", vs().st.ry);
         ImGui::TextColored(V(ui::col::muted), "Триггеры");
         ImGui::SameLine(0, S(12));
         ImGui::ProgressBar(vs().st.lt, ImVec2(S(100), S(9)), ps ? "L2" : "LT");
