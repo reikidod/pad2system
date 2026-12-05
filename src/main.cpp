@@ -2384,21 +2384,21 @@ static void refreshControllerList() {
 
 static void drawNoControllerCard(ImVec2 center, float width) {
     ImDrawList* dl = ImGui::GetWindowDrawList();
-    const float cardW = std::min(width, S(480));
-    const float cardH = S(156);
+    const float cardW = std::min(width, S(620));
+    const float cardH = S(76);
     const ImVec2 a(center.x - cardW * 0.5f, center.y - cardH * 0.5f);
     const ImVec2 b(center.x + cardW * 0.5f, center.y + cardH * 0.5f);
     dl->AddRectFilled(a, b, ui::col::panel, S(12));
     dl->AddRect(a, b, ui::col::line, S(12), 0, S(1));
-    ui::drawIcon(dl, 0, ImVec2(center.x, a.y + S(27)), S(32), ui::col::accent, S(2));
-    ui::textCentered(dl, ImVec2(center.x, a.y + S(57)), "Геймпад не подключён", S(20), ui::col::text);
-    ui::textCentered(dl, ImVec2(center.x, a.y + S(85)), "Подключите по USB или Bluetooth.", S(14), ui::col::muted);
-    ui::textCentered(dl, ImVec2(center.x, a.y + S(105)), "Нажмите любую кнопку и проверьте драйверы.", S(14), ui::col::muted);
+    const float textLeft = a.x + S(18);
+    dl->AddText(ImGui::GetFont(), S(17), ImVec2(textLeft, a.y + S(12)), ui::col::text, "Геймпад не подключён");
+    dl->AddText(ImGui::GetFont(), S(13), ImVec2(textLeft, a.y + S(40)), ui::col::muted,
+                "Подключите по USB или Bluetooth. Проверьте драйвер ViGEmBus.");
 
     const ImVec2 saved = ImGui::GetCursorScreenPos();
-    ImGui::SetCursorScreenPos(ImVec2(center.x - S(76), b.y - S(38)));
+    ImGui::SetCursorScreenPos(ImVec2(b.x - S(164), center.y - S(16)));
     ImGui::PushID("refresh_controller_list");
-    if (ImGui::Button("Обновить список", ImVec2(S(152), S(32)))) refreshControllerList();
+    if (ImGui::Button("Обновить список", ImVec2(S(146), S(32)))) refreshControllerList();
     ImGui::PopID();
     ImGui::SetCursorScreenPos(saved);
 }
@@ -2484,10 +2484,8 @@ static void pageHome() {
         if (!ad) {
             const ImVec2 origin = ImGui::GetCursorScreenPos();
             const ImVec2 avail = ImGui::GetContentRegionAvail();
-            ImGui::Dummy(ImVec2(1, S(224)));
-            const ImVec2 afterCard = ImGui::GetCursorScreenPos();
-            drawNoControllerCard(ImVec2(origin.x + avail.x * 0.5f, origin.y + S(112)), avail.x);
-            ImGui::SetCursorScreenPos(afterCard);
+            ImGui::Dummy(ImVec2(1, S(84)));
+            drawNoControllerCard(ImVec2(origin.x + avail.x * 0.5f, origin.y + S(42)), avail.x);
         } else {
             const float sz = S(130), gap = S(24);
             ImVec2 av0 = ImGui::GetContentRegionAvail();
@@ -2511,8 +2509,10 @@ static void pageHome() {
 
     if (g.s.padView == 0 && !inactiveHide) {
     ImVec2 av = ImGui::GetContentRegionAvail();
-    float W = std::min(av.x, S(900));
-    W = std::min(W, std::max(S(280), (av.y - S(170)) / 0.60f));
+    const float reservedHeight = ad ? S(142) : S(226);
+    const float padHeight = std::max(S(180), av.y - reservedHeight);
+    float W = std::min(std::min(av.x, S(900)), padHeight / 0.60f);
+    W = std::max(S(280), W);
     ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (av.x - W) * 0.5f);
     const ImVec2 padOrigin = ImGui::GetCursorScreenPos();
     in.interactive = ad != nullptr;
@@ -2522,14 +2522,10 @@ static void pageHome() {
         const float padH = W * 0.60f;
         dl->AddRectFilled(padOrigin, ImVec2(padOrigin.x + W, padOrigin.y + padH),
                           IM_COL32(5, 8, 14, 132), S(10));
-        const ImVec2 afterPad = ImGui::GetCursorScreenPos();
-        ImGui::SetCursorScreenPos(afterPad);
-        ImGui::Dummy(ImVec2(W, S(168)));
-        const ImVec2 afterCard = ImGui::GetCursorScreenPos();
-        const float cardHeight = S(156);
-        drawNoControllerCard(ImVec2(padOrigin.x + W * 0.5f,
-                                    padOrigin.y + padH + S(12) + cardHeight * 0.5f), W);
-        ImGui::SetCursorScreenPos(afterCard);
+        ImGui::Dummy(ImVec2(W, S(8)));
+        const ImVec2 cardPos = ImGui::GetCursorScreenPos();
+        ImGui::Dummy(ImVec2(W, S(76)));
+        drawNoControllerCard(ImVec2(cardPos.x + W * 0.5f, cardPos.y + S(38)), W);
     }
 
     if (out.hovered >= 0 && out.hovered < kBtnCount + 8) {
