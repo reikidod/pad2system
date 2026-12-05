@@ -3347,48 +3347,59 @@ static void drawBrand() {
     dl->AddRectFilled(a, b, ui::col::accent, S(12));
     ui::drawIcon(dl, 0, ImVec2((a.x + b.x) * 0.5f, (a.y + b.y) * 0.5f), S(21), IM_COL32(10, 20, 40, 255), S(2.0f));
     ImFont* tf = U.fontTitle ? U.fontTitle : ImGui::GetFont();
-    dl->AddText(tf, S(22), ImVec2(a.x + S(54), a.y - S(2)), ui::col::text, "pad2steam");
+    dl->AddText(tf, S(22), ImVec2(a.x + S(54), a.y - S(2)), ui::col::text, "Pad2System");
     dl->AddText(ImGui::GetFont(), S(12.5f), ImVec2(a.x + S(54), a.y + S(24)), ui::col::muted, "универсальный контроллер");
 }
 
 static void drawSidebarFooter(float sideW) {
-    const float h = S(164);
-    ImGui::SetCursorPos(ImVec2(S(16), ImGui::GetWindowHeight() - h));
-    ImDrawList* dl = ImGui::GetWindowDrawList();
     const bool run = emuRunning();
     const bool starting = g.starting;
-    ImVec2 p = ImGui::GetCursorScreenPos();
-    float pulse = 0.55f + 0.45f * std::sin((float)ImGui::GetTime() * 3.0f);
-    ImU32 sc = run ? (pausedAllNow() ? ui::col::warn : ui::col::good) : (starting ? ui::col::warn : ui::col::muted);
-    if (run || starting) dl->AddCircleFilled(ImVec2(p.x + S(7), p.y + S(10)), S(9) * (0.8f + 0.4f * pulse), ui::alpha(sc, 0.25f), 20);
-    dl->AddCircleFilled(ImVec2(p.x + S(7), p.y + S(10)), S(4.5f), sc, 16);
-    dl->AddText(ImGui::GetFont(), ImGui::GetFontSize(), ImVec2(p.x + S(22), p.y + S(1)), ui::col::text,
-                run ? (pausedAllNow() ? "Геймпад отключён" : "Эмуляция работает") : (starting ? "Запуск…" : "Остановлено"));
-    char vt[96];
-    std::snprintf(vt, sizeof vt, "%s%s", g.s.mode == 1 ? "виртуальный DualShock 4" : "виртуальный Xbox 360",
-                  g.slot[1].emu.running ? " × 2" : "");
-    dl->AddText(ImGui::GetFont(), S(13), ImVec2(p.x + S(22), p.y + S(22)), ui::col::muted, vt);
-    ImGui::Dummy(ImVec2(1, S(42)));
-    ImGui::TextColored(V(ui::col::muted), "Pad2System v%s", PAD2SYSTEM_VERSION);
-    ImGui::Dummy(ImVec2(1, S(4)));
+    const ImVec2 p = ImGui::GetCursorScreenPos();
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const float pulse = 0.55f + 0.45f * std::sin((float)ImGui::GetTime() * 3.0f);
+    const ImU32 statusColor = run ? (pausedAllNow() ? ui::col::warn : ui::col::good)
+                                 : (starting ? ui::col::warn : ui::col::muted);
 
-    float bw = sideW - S(32);
+    dl->AddRectFilled(p, ImVec2(p.x + sideW - S(32), p.y + S(48)), ui::col::panel, S(8));
+    if (run || starting)
+        dl->AddCircleFilled(ImVec2(p.x + S(14), p.y + S(17)), S(8) * (0.8f + 0.4f * pulse),
+                            ui::alpha(statusColor, 0.22f), 20);
+    dl->AddCircleFilled(ImVec2(p.x + S(14), p.y + S(17)), S(4), statusColor, 16);
+    dl->AddText(ImGui::GetFont(), ImGui::GetFontSize(), ImVec2(p.x + S(28), p.y + S(6)),
+                ui::col::text, run ? (pausedAllNow() ? "Геймпад отключён" : "Эмуляция работает")
+                                   : (starting ? "Запуск…" : "Остановлено"));
+
+    char virtualType[96];
+    std::snprintf(virtualType, sizeof virtualType, "%s%s",
+                  g.s.mode == 1 ? "виртуальный DualShock 4" : "виртуальный Xbox 360",
+                  g.slot[1].emu.running ? " × 2" : "");
+    dl->AddText(ImGui::GetFont(), S(12.5f), ImVec2(p.x + S(28), p.y + S(26)),
+                ui::col::muted, virtualType);
+    ImGui::Dummy(ImVec2(1, S(54)));
+
+    ImGui::SetCursorPosX(S(16));
+    ImGui::TextColored(V(ui::col::muted), "Pad2System v%s", PAD2SYSTEM_VERSION);
+    ImGui::Dummy(ImVec2(1, S(5)));
+
+    const float buttonWidth = sideW - S(32);
+    ImGui::SetCursorPosX(S(16));
     ImGui::BeginDisabled(starting);
     if (!run) {
         ImGui::PushStyleColor(ImGuiCol_Button, V(ui::alpha(ui::col::good, 0.85f)));
         ImGui::PushStyleColor(ImGuiCol_ButtonHovered, V(ui::col::good));
         ImGui::PushStyleColor(ImGuiCol_Text, V(IM_COL32(8, 24, 14, 255)));
-        if (ImGui::Button("Запустить эмуляцию", ImVec2(bw, S(42)))) startEmu();
+        if (ImGui::Button("Запустить эмуляцию", ImVec2(buttonWidth, S(40)))) startEmu();
         ImGui::PopStyleColor(3);
     } else {
         ImGui::PushStyleColor(ImGuiCol_Button, V(ui::alpha(ui::col::bad, 0.85f)));
         ImGui::PushStyleColor(ImGuiCol_ButtonHovered, V(ui::col::bad));
         ImGui::PushStyleColor(ImGuiCol_Text, V(IM_COL32(40, 8, 8, 255)));
-        if (ImGui::Button("Остановить", ImVec2(bw, S(42)))) stopEmu();
+        if (ImGui::Button("Остановить эмуляцию", ImVec2(buttonWidth, S(40)))) stopEmu();
         ImGui::PopStyleColor(3);
     }
     ImGui::EndDisabled();
     if (!g.lastError.empty()) {
+        ImGui::SetCursorPosX(S(16));
         ImGui::PushTextWrapPos(sideW - S(16));
         ImGui::TextColored(V(ui::col::bad), "%s", g.lastError.c_str());
         ImGui::PopTextWrapPos();
@@ -3484,8 +3495,15 @@ static void drawUI() {
     ImGui::BeginChild("side", ImVec2(sideW, 0), 0, ImGuiWindowFlags_NoScrollbar);
     ImGui::PopStyleColor();
     drawBrand();
-    ImGui::SetCursorPos(ImVec2(S(16), S(92)));
-    ImGui::BeginGroup();
+
+    const float footerHeight = S(142);
+    ImGui::SetCursorPos(ImVec2(0, S(76)));
+    const float navHeight = std::max(S(96), ImGui::GetContentRegionAvail().y - S(76) - footerHeight);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(S(16), 0));
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, V(ui::col::side));
+    ImGui::BeginChild("side_navigation", ImVec2(0, navHeight), 0,
+                      ImGuiWindowFlags_AlwaysVerticalScrollbar);
+    ImGui::PopStyleColor();
     {
         ui::NavItem items[10];
         for (int i = 0; i < 10; ++i) {
@@ -3497,12 +3515,18 @@ static void drawUI() {
             std::lock_guard<std::mutex> lock(g_updateMx);
             if (g_updateAvailable) items[9].badge = 1;
         }
-        ImGui::Dummy(ImVec2(sideW - S(32), 1));
         int c = ui::navSidebar("nav", items, 10, U.page, U.nav, g.scale);
         if (c >= 0) switchPage(c);
     }
-    ImGui::EndGroup();
+    ImGui::EndChild();
+    ImGui::PopStyleVar();
+
+    ImGui::SetCursorPos(ImVec2(0, ImGui::GetCursorPosY() + S(4)));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, S(4)));
+    ImGui::BeginChild("side_footer", ImVec2(0, 0), 0, ImGuiWindowFlags_NoScrollbar);
+    ImGui::PopStyleVar();
     drawSidebarFooter(sideW);
+    ImGui::EndChild();
     ImGui::EndChild();
 
     // ---- содержимое
@@ -3585,13 +3609,13 @@ int main(int argc, char** argv) {
     SDL_GetDisplayDPI(0, &dpi, nullptr, nullptr);
     g.scale = std::clamp(dpi / 96.0f, 1.0f, 3.0f);
 
-    SDL_Window* win = SDL_CreateWindow("pad2steam", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, (int)(1180 * g.scale),
+    SDL_Window* win = SDL_CreateWindow("Pad2System", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, (int)(1180 * g.scale),
                                        (int)(780 * g.scale), SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
     if (!win) {
         MessageBoxA(nullptr, SDL_GetError(), "pad2steam", MB_ICONERROR);
         return 1;
     }
-    SDL_SetWindowMinimumSize(win, (int)(1080 * g.scale), (int)(680 * g.scale));
+    SDL_SetWindowMinimumSize(win, (int)(1080 * g.scale), (int)(600 * g.scale));
     SDL_Renderer* ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED);  // без vsync: цикл геймпада не блокируется
     if (!ren) ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_SOFTWARE);
     if (!ren) {
