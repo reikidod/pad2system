@@ -66,18 +66,17 @@ Pad2System Setup не устанавливает драйверы. Их уста
 
 ### Установщик
 
-Релизы нового tag-based workflow будут содержать Pad2System-X.Y.Z-Setup.exe и portable ZIP.
+Начиная с v0.1.45, каждый опубликованный релиз содержит установщик `Pad2System-X.Y.Z-Setup.exe` и portable ZIP.
 
 1. Откройте [Releases](https://github.com/reikidod/pad2system/releases).
 2. Скачайте Setup.exe, запустите и выберите папку установки.
 3. Запустите Pad2System из меню «Пуск» или с рабочего стола.
 4. Установите ViGEmBus, если он ещё не установлен.
 
-Релиз v0.1.44 предшествует установщику и содержит только Pad2System-win-x64.zip.
 
 ### Portable ZIP
 
-1. Скачайте ZIP со страницы Releases и распакуйте в постоянную папку.
+1. Скачайте `Pad2System-X.Y.Z-portable.zip` со страницы Releases и распакуйте в постоянную папку.
 2. Оставьте portable.txt рядом с Pad2System.exe.
 3. Запустите EXE. Настройки и профили будут храниться рядом с приложением.
 
@@ -159,6 +158,7 @@ Release workflow дополнительно создаёт Pad2System-win-x64.zi
 ├── docs/ (building, repository setup, images)
 ├── installer/ (Inno Setup)
 ├── src/ (C++ application, UI, updater, version resource)
+├── tools/ (Windows icon generator)
 ├── CMakeLists.txt
 ├── VERSION
 ├── CHANGELOG.md
