@@ -2522,10 +2522,12 @@ static void pageHome() {
                           IM_COL32(5, 8, 14, 132), S(10));
         const ImVec2 afterPad = ImGui::GetCursorScreenPos();
         ImGui::SetCursorScreenPos(afterPad);
+        ImGui::Dummy(ImVec2(W, S(168)));
+        const ImVec2 afterCard = ImGui::GetCursorScreenPos();
         const float cardHeight = S(156);
         drawNoControllerCard(ImVec2(padOrigin.x + W * 0.5f,
                                     padOrigin.y + padH + S(12) + cardHeight * 0.5f), W);
-        ImGui::Dummy(ImVec2(W, S(168)));
+        ImGui::SetCursorScreenPos(afterCard);
     }
 
     if (out.hovered >= 0 && out.hovered < kBtnCount + 8) {
@@ -3645,7 +3647,7 @@ static void drawUI() {
     ImGui::EndChild();
     ImGui::PopStyleVar();
 
-    ImGui::SetCursorPos(ImVec2(0, ImGui::GetCursorPosY() + S(4)));
+    ImGui::SetCursorPos(ImVec2(0, ImGui::GetCursorPosY() + S(4) - ImGui::GetStyle().ItemSpacing.y));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, S(4)));
     ImGui::BeginChild("side_footer", ImVec2(0, 0), 0, ImGuiWindowFlags_NoScrollbar);
     ImGui::PopStyleVar();
