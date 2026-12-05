@@ -58,7 +58,7 @@ jobs:
         shell: pwsh
         run: |
           & $env:CPPCHECK_EXE --version
-          & $env:CPPCHECK_EXE --enable=warning --error-exitcode=1 --inline-suppr --suppress=missingIncludeSystem --suppress=missingInclude --std=c++17 -I src src/main.cpp src/ui_widgets.h
+          & $env:CPPCHECK_EXE --enable=warning --error-exitcode=1 --inline-suppr --suppress=missingIncludeSystem --suppress=missingInclude --language=c++ --std=c++17 -I src src/main.cpp src/ui_widgets.h
 
       - name: Run tests when a test suite exists
         shell: pwsh
