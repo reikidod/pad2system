@@ -77,7 +77,7 @@ Pad2System Setup не устанавливает драйверы. Их уста
 ### Portable ZIP
 
 1. Скачайте `Pad2System-X.Y.Z-portable.zip` со страницы Releases и распакуйте в постоянную папку.
-2. Оставьте portable.txt рядом с Pad2System.exe.
+2. Оставьте `portable.txt` рядом с `Pad2System.exe`.
 3. Запустите EXE. Настройки и профили будут храниться рядом с приложением.
 
 Без portable.txt используется %APPDATA%\pad2steam.
