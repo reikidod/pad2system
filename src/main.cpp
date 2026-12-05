@@ -3463,12 +3463,13 @@ static void drawSidebarFooter(float sideW) {
     const ImU32 statusColor = run ? (pausedAllNow() ? ui::col::warn : ui::col::good)
                                  : (starting ? ui::col::warn : ui::col::muted);
 
-    dl->AddRectFilled(p, ImVec2(p.x + sideW - S(32), p.y + S(48)), ui::col::panel, S(8));
+    const ImVec2 cardPos(p.x + S(16), p.y);
+    dl->AddRectFilled(cardPos, ImVec2(cardPos.x + sideW - S(32), cardPos.y + S(48)), ui::col::panel, S(8));
     if (run || starting)
-        dl->AddCircleFilled(ImVec2(p.x + S(14), p.y + S(17)), S(8) * (0.8f + 0.4f * pulse),
+        dl->AddCircleFilled(ImVec2(cardPos.x + S(14), cardPos.y + S(17)), S(8) * (0.8f + 0.4f * pulse),
                             ui::alpha(statusColor, 0.22f), 20);
-    dl->AddCircleFilled(ImVec2(p.x + S(14), p.y + S(17)), S(4), statusColor, 16);
-    dl->AddText(ImGui::GetFont(), ImGui::GetFontSize(), ImVec2(p.x + S(28), p.y + S(6)),
+    dl->AddCircleFilled(ImVec2(cardPos.x + S(14), cardPos.y + S(17)), S(4), statusColor, 16);
+    dl->AddText(ImGui::GetFont(), ImGui::GetFontSize(), ImVec2(cardPos.x + S(28), cardPos.y + S(6)),
                 ui::col::text, run ? (pausedAllNow() ? "Геймпад отключён" : "Эмуляция работает")
                                    : (starting ? "Запуск…" : "Остановлено"));
 
@@ -3476,12 +3477,16 @@ static void drawSidebarFooter(float sideW) {
     std::snprintf(virtualType, sizeof virtualType, "%s%s",
                   g.s.mode == 1 ? "виртуальный DualShock 4" : "виртуальный Xbox 360",
                   g.slot[1].emu.running ? " × 2" : "");
-    dl->AddText(ImGui::GetFont(), S(11.5f), ImVec2(p.x + S(28), p.y + S(27)),
+    dl->AddText(ImGui::GetFont(), S(11.5f), ImVec2(cardPos.x + S(28), cardPos.y + S(27)),
                 ui::col::muted, virtualType);
     ImGui::Dummy(ImVec2(1, S(54)));
 
     ImGui::SetCursorPosX(S(16));
-    ImGui::TextColored(V(ui::col::muted), "Pad2System v%s", PAD2SYSTEM_VERSION);
+    char versionText[64];
+    std::snprintf(versionText, sizeof versionText, "Pad2System v%s", PAD2SYSTEM_VERSION);
+    const ImVec2 versionPos = ImGui::GetCursorScreenPos();
+    dl->AddText(ImGui::GetFont(), S(11.5f), versionPos, ui::col::muted, versionText);
+    ImGui::Dummy(ImVec2(1, S(15)));
     ImGui::Dummy(ImVec2(1, S(5)));
 
     const float buttonWidth = sideW - S(32);
