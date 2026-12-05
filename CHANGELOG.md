@@ -1,19 +1,56 @@
 # Changelog
 
-## Unreleased
+All notable changes are documented here. The project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-- Added a reproducible Windows x64 CMake build definition with pinned SDL2, Dear ImGui and ViGEmClient source revisions.
-- Added a GitHub Actions workflow that builds Windows x64 and uploads a portable ZIP artifact for inspection; it does not publish a public release.
-- Added Windows build instructions and runtime validation criteria.
-- Applied reliability fixes directly to `src/main.cpp`: close duplicate SDL controller handles, handle installer/uninstaller wait timeouts and wait failures, recover hidden physical controllers after virtual-device startup failures, and clean up pending HidHide starts when stopping.
-- Updated the Windows version resource to identify the produced binary as Pad2System.
-- Added a per-controller battery status indicator (empty, low, medium, full, wired, or unavailable). SDL2 does not expose a universal exact battery percentage, so the UI does not fabricate percentages.
-- Improved two-controller startup and hot-plug handling: each player slot is started independently, one slot's startup failure no longer blocks the other, and reconnecting either player can restore its virtual controller without restarting the working player's emulation.
-- Kept each player's ViGEm feedback state separate so rumble and DualShock lightbar feedback remain associated with the corresponding virtual controller.
-- The earlier `patches/reliability.patch` remains as historical draft material and is not the authoritative patch to apply; the fixes are now present in `src/main.cpp`.
+## [Unreleased]
 
-## Validation
+- No unreleased changes recorded yet.
 
-- A successful Windows x64 CI build was confirmed for the ViGEmClient callback compatibility fix (run 47338810961). The current battery / dual-controller changes are awaiting their own CI build.
-- No runtime test has been performed on physical controllers or a clean Windows installation.
-- No public binary release has been published.
+## [0.1.44] - 2026-12-05
+
+### Added
+- Improved controller empty state and added live stick-axis indicators.
+
+### Changed
+- Refined sidebar sizing, navigation spacing, group headings and footer alignment.
+- Enabled keyboard navigation and improved focus styling.
+- Improved controller-page layout and empty-state placement.
+
+## [0.1.38] - 2026-12-05
+
+### Added
+- Added controller-page empty and interaction states with a refresh action.
+
+## [0.1.37] - 2026-12-05
+
+### Changed
+- Tightened sidebar section headings and navigation hierarchy.
+
+## [0.1.32] - 2026-12-05
+
+### Changed
+- Improved sidebar spacing and section hierarchy.
+
+## [0.1.31] - 2026-12-04
+
+### Changed
+- Serialized CI and release publishing to avoid overlapping release runs.
+
+## [0.1.30] - 2026-12-04
+
+### Changed
+- Documented portable in-app update behavior and preservation of user data.
+
+## [0.1.29] - 2026-12-04
+
+### Added
+- Added versioned stable GitHub Releases for the in-app updater.
+
+## Earlier development
+
+The initial source import and reliability work are recorded in repository history and the historical notes in [docs/PORTABLE_PLAN.md](docs/PORTABLE_PLAN.md) and [docs/RELIABILITY_CHANGELOG.md](docs/RELIABILITY_CHANGELOG.md). The repository also contains the historical preview-18 tag; it is not a stable semantic-version release.
+
+## Release notes
+
+- The in-app updater currently expects the compatibility asset named Pad2System-win-x64.zip. New releases publish a versioned portable archive and this compatibility copy.
+- Public releases are created only from vX.Y.Z tags. A push to main does not publish a release.

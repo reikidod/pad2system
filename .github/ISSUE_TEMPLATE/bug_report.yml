@@ -1,0 +1,75 @@
+name: Bug report
+description: Report a reproducible problem in Pad2System.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "Проверьте, что ошибка ещё не описана. Удалите личные данные из логов и скриншотов."
+  - type: input
+    id: app-version
+    attributes:
+      label: Версия Pad2System
+      description: Например, v0.1.44
+      placeholder: v0.1.44
+    validations:
+      required: true
+  - type: input
+    id: windows-version
+    attributes:
+      label: Версия Windows
+      description: Выпуск, версия и разрядность.
+    validations:
+      required: true
+  - type: input
+    id: controller
+    attributes:
+      label: Модель геймпада
+      placeholder: Производитель и модель
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Режим эмуляции
+      options:
+        - Xbox 360
+        - DualShock 4
+        - Не запускается / не выбран
+        - Не относится к эмуляции
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Шаги воспроизведения
+      placeholder: "1. Откройте...\n2. Подключите...\n3. Нажмите..."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Ожидаемое поведение
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Фактическое поведение
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Журнал приложения
+      description: На странице «Журнал» нажмите «Копировать». Удалите личные данные.
+      render: text
+    validations:
+      required: false
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: Скриншот или видео
+      description: Приложите реальный снимок текущей сборки, если он помогает.
+    validations:
+      required: false
