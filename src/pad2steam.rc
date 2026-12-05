@@ -1,3 +1,4 @@
+#define IDI_APP_ICON 101
 IDI_APP_ICON ICON "app_icon.ico"
 
 1 VERSIONINFO
