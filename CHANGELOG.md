@@ -4,6 +4,11 @@ All notable changes are documented here. The project follows [Keep a Changelog](
 
 ## [Unreleased]
 
+## [0.1.48] - 2026-12-05
+
+### Fixed
+- Use the application icon committed in the GitHub repository consistently for the Windows executable and packaged application instead of generating a different icon during CMake configuration.
+
 ## [0.1.47] - 2026-12-05
 
 ### Changed
