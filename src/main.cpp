@@ -3498,11 +3498,11 @@ static void drawUI() {
 
     const float footerHeight = S(142);
     ImGui::SetCursorPos(ImVec2(0, S(76)));
-    const float navHeight = std::max(S(96), ImGui::GetContentRegionAvail().y - S(76) - footerHeight);
+    const float navHeight = std::max(S(96), ImGui::GetContentRegionAvail().y - footerHeight);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(S(16), 0));
     ImGui::PushStyleColor(ImGuiCol_ChildBg, V(ui::col::side));
     ImGui::BeginChild("side_navigation", ImVec2(0, navHeight), 0,
-                      ImGuiWindowFlags_AlwaysVerticalScrollbar);
+                      0);
     ImGui::PopStyleColor();
     {
         ui::NavItem items[10];
