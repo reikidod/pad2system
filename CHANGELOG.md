@@ -4,6 +4,19 @@ All notable changes are documented here. The project follows [Keep a Changelog](
 
 ## [Unreleased]
 
+## [0.1.46] - 2026-12-05
+
+### Added
+- Real application screenshot montage in both Russian and English project documentation.
+
+### Changed
+- Generate a multi-resolution Windows icon for 16, 24, 32, 48, 64, 128 and 256 px shell contexts.
+- Restrict release uploads to the Setup installer, versioned portable ZIP, updater compatibility ZIP and SHA-256 manifest.
+
+### Fixed
+- Prevent static build libraries from being published as downloadable release assets.
+- Align release documentation with automatic version-tag and GitHub Release creation on successful main pushes.
+
 ## [0.1.45] - 2026-12-05
 
 ### Added
@@ -19,7 +32,7 @@ All notable changes are documented here. The project follows [Keep a Changelog](
 - Refined sidebar sizing, navigation spacing, group headings and footer alignment.
 - Enabled keyboard navigation and improved focus styling.
 - Improved controller-page layout and empty-state placement.
-- CI runs Windows x64 compilation and cppcheck; tag pushes are the only release trigger.
+- CI runs Windows x64 compilation and cppcheck; successful main pushes publish the VERSION release and create its vX.Y.Z tag.
 - Release packaging publishes Setup.exe, a versioned portable ZIP, a compatibility ZIP for the in-app updater and SHA-256 checksums.
 
 ### Fixed
@@ -77,4 +90,4 @@ All notable changes are documented here. The project follows [Keep a Changelog](
 ## Release notes
 
 - The in-app updater currently expects the compatibility asset named Pad2System-win-x64.zip. New releases publish a versioned portable archive and this compatibility copy.
-- Public releases are created only from vX.Y.Z tags. A push to main does not publish a release.
+- Successful pushes to main publish the version from VERSION and create its vX.Y.Z tag. A direct tag push also runs the release build.
