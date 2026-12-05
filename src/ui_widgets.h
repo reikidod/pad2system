@@ -53,10 +53,10 @@ static const ImU32 accent    = IM_COL32(79, 156, 255, 255);
 static const ImU32 good      = IM_COL32(72, 199, 128, 255);
 static const ImU32 warn      = IM_COL32(246, 183, 60, 255);
 static const ImU32 bad       = IM_COL32(240, 96, 96, 255);
-static const ImU32 bodyFill  = IM_COL32(46, 50, 68, 255);
-static const ImU32 bodyEdge  = IM_COL32(94, 102, 134, 255);
+static const ImU32 bodyFill  = IM_COL32(57, 64, 84, 255);
+static const ImU32 bodyEdge  = IM_COL32(126, 137, 170, 255);
 static const ImU32 part      = IM_COL32(26, 28, 40, 255);
-static const ImU32 partEdge  = IM_COL32(86, 93, 122, 255);
+static const ImU32 partEdge  = IM_COL32(112, 123, 156, 255);
 }  // namespace col
 
 // ---------------------------------------------------------------- геймпад
