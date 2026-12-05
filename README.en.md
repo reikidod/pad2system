@@ -61,7 +61,7 @@ Screenshots will be added after the current build has been visually checked.
 Official sources:
 - [ViGEmBus releases](https://github.com/nefarius/ViGEmBus/releases) — the upstream repository is archived and the project is no longer maintained.
 - [HidHide releases](https://github.com/nefarius/HidHide/releases).
-- [Visual Studio 2022 / Build Tools](https://visualstudio.microsoft.com/downloads/).
+- [Visual Studio 2022 / Build Tools](https://visualstudio.microsoft.com/vs/older-downloads/).
 - [CMake](https://cmake.org/download/).
 - [Git for Windows](https://git-scm.com/download/win).
 

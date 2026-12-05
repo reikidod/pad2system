@@ -45,7 +45,7 @@ $releaseId = gh api repos/reikidod/pad2system/releases/latest --jq .id
 gh api --method PATCH repos/reikidod/pad2system/releases/$releaseId -F make_latest=true
 ```
 
-## Social Preview
+## Private vulnerability reporting\n\nPrivate vulnerability reporting is not confirmed as enabled. Check **Settings → Security → Code security and analysis → Private vulnerability reporting** and enable it if desired. Until enabled, SECURITY.md instructs reporters to contact the maintainer privately through GitHub.\n\n## Social Preview
 
 SVG-заготовка находится в docs/images/social-preview.svg. Размер холста — 1280×640. Она содержит название, условный символ геймпада и краткое описание, без макета интерфейса. В репозитории нет отдельного файла иконки приложения, поэтому используется нейтральный векторный символ, а не выдуманная иконка приложения.
 

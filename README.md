@@ -61,7 +61,7 @@ Pad2System — небольшое Windows-приложение для созда
 Официальные источники:
 - [ViGEmBus releases](https://github.com/nefarius/ViGEmBus/releases) — upstream-репозиторий архивирован, проект больше не развивается.
 - [HidHide releases](https://github.com/nefarius/HidHide/releases).
-- [Visual Studio 2022 / Build Tools](https://visualstudio.microsoft.com/downloads/).
+- [Visual Studio 2022 / Build Tools](https://visualstudio.microsoft.com/vs/older-downloads/).
 - [CMake](https://cmake.org/download/).
 - [Git for Windows](https://git-scm.com/download/win).
 
