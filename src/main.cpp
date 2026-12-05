@@ -1543,6 +1543,7 @@ static std::atomic<bool> g_startAfterHide{false};
 static std::atomic<int> g_slotReady{0};  // для каких слотов закончилось скрытие геймпада
 
 static void startSlotNow(int i) {
+    if (i < 0 || i >= slotCount() || !devOf(i)) return;
     Slot& sl = g.slot[i];
     sl.pending = false;
     std::string err = sl.emu.start(g.s.mode == 1);
@@ -1561,10 +1562,10 @@ static void startEmuNow() {
     g.starting = false;
     g_startAfterHide = false;
     g.lastError.clear();
-    startSlotNow(0);
-    // Запускаем игроков независимо: ошибка создания виртуального устройства для
-    // одного слота не должна блокировать второго игрока.
-    for (int i = 1; i < slotCount(); ++i)
+    // Запускаем только назначенные физические устройства. Это позволяет
+    // корректно работать, даже если игрок 1 отключён, а игрок 2 назначен.
+    // Ошибка одного слота не блокирует создание второго виртуального устройства.
+    for (int i = 0; i < slotCount(); ++i)
         if (devOf(i)) startSlotNow(i);
 
     // Не оставляем физические устройства скрытыми, если не удалось запустить ни одного игрока.
@@ -1605,6 +1606,12 @@ static HideTarget hideTargetOf(const Dev& d) {
 // Порядок важен: виртуальный DualShock 4 имеет те же VID/PID, что и настоящий.
 static void startEmu() {
     if (emuRunning() || g.starting) return;
+    bool hasAssignedDevice = false;
+    for (int i = 0; i < slotCount(); ++i) hasAssignedDevice = hasAssignedDevice || devOf(i) != nullptr;
+    if (!hasAssignedDevice) {
+        g.lastError = "Сначала подключите и выберите хотя бы один геймпад.";
+        return;
+    }
     std::vector<HideTarget> targets;
     if (g.s.hhAutoHide) {
         for (int i = 0; i < slotCount(); ++i) {
