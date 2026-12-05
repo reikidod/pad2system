@@ -4,6 +4,15 @@ All notable changes are documented here. The project follows [Keep a Changelog](
 
 ## [Unreleased]
 
+## [0.1.47] - 2026-12-05
+
+### Changed
+- Identify the application's ViGEmBus virtual controllers through Windows PnP parent devices instead of relying on a global four-second startup filter.
+
+### Fixed
+- Preserve detection of physical controllers connected immediately after emulation starts when Windows exposes their device interface path.
+- Keep a short compatibility fallback only when SDL cannot resolve a Windows device interface.
+
 ## [0.1.46] - 2026-12-05
 
 ### Added
