@@ -4,6 +4,9 @@ All notable changes are documented here. The project follows [Keep a Changelog](
 
 ## [Unreleased]
 
+### Changed
+- Publish GitHub Releases only from an explicitly pushed version tag; pushes to `main` run validation builds without publishing.
+
 ## [0.1.47] - 2026-12-05
 
 ### Changed
