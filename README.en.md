@@ -2,9 +2,7 @@
 
 [Русский](README.md) · **English**
 
-<p align="center">
-  <img src="docs/images/app-icon.png" alt="Pad2System icon" width="132">
-</p>
+![Pad2System — universal gamepad mapping for Windows](docs/images/project-banner.svg)
 
 <p align="center"><strong>Universal gamepad mapping for Windows</strong><br>Turn a compatible controller into a virtual Xbox 360 or DualShock 4.</p>
 
@@ -43,15 +41,7 @@ Confirmed by the current source code:
 
 ## Screenshots
 
-<p align="center">
-  <img src="docs/images/gamepad-empty.png" alt="Pad2System gamepad page — no controller connected" width="48%">
-  <img src="docs/images/management-low-latency.png" alt="Management and polling-rate settings" width="48%">
-</p>
-<p align="center">
-  <img src="docs/images/system-components.png" alt="ViGEmBus and HidHide system components" width="80%">
-</p>
-
-These are real application screenshots showing the empty controller state, input management settings and installed system components.
+The application screenshots will be added as repository image files under `docs/images/`. This section will only link to files that are actually present in the repository.
 
 ## Installation
 
