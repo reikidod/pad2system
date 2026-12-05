@@ -2484,8 +2484,10 @@ static void pageHome() {
         if (!ad) {
             const ImVec2 origin = ImGui::GetCursorScreenPos();
             const ImVec2 avail = ImGui::GetContentRegionAvail();
-            drawNoControllerCard(ImVec2(origin.x + avail.x * 0.5f, origin.y + S(112)), avail.x);
             ImGui::Dummy(ImVec2(1, S(224)));
+            const ImVec2 afterCard = ImGui::GetCursorScreenPos();
+            drawNoControllerCard(ImVec2(origin.x + avail.x * 0.5f, origin.y + S(112)), avail.x);
+            ImGui::SetCursorScreenPos(afterCard);
         } else {
             const float sz = S(130), gap = S(24);
             ImVec2 av0 = ImGui::GetContentRegionAvail();
