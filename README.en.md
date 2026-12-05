@@ -80,7 +80,7 @@ Since v0.1.45, every published release includes `Pad2System-X.Y.Z-Setup.exe` and
 2. Keep `portable.txt` next to `Pad2System.exe`.
 3. Run the EXE. Settings and profiles will be stored beside the application.
 
-Without portable.txt, the application uses %APPDATA%\pad2steam.
+`Pad2System-win-x64.zip` is a compatibility archive for the in-app updater. It is identical to the versioned portable ZIP. You do not need to download an archive manually when updating from inside the application.
 
 ## Quick start
 
@@ -102,7 +102,7 @@ If Steam sees two devices, configure HidHide: add Pad2System to its allow-list a
 - **Hotkeys:** configurable global shortcuts. Defaults: Ctrl+Alt+F10 pauses/resumes the controller; Ctrl+Alt+F11 starts/stops emulation.
 - **Event log:** open Log and click Copy to include diagnostics in an Issue.
 
-With portable.txt, data is stored beside the EXE (settings.ini, profiles/). Otherwise, Pad2System uses %APPDATA%\pad2steam.
+With `portable.txt`, data is stored beside the EXE (`settings.ini`, `profiles/`). Otherwise, Pad2System uses `%APPDATA%\pad2steam`.
 
 ## FAQ
 
