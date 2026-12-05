@@ -2,9 +2,7 @@
 
 [English](README.en.md) · **Русский**
 
-<p align="center">
-  <img src="docs/images/app-icon.png" alt="Pad2System icon" width="132">
-</p>
+![Pad2System — universal gamepad mapping for Windows](docs/images/project-banner.svg)
 
 <p align="center"><strong>Универсальный контроллер для Windows</strong><br>Преобразуйте совместимый геймпад в виртуальный Xbox 360 или DualShock 4.</p>
 
@@ -43,15 +41,7 @@ Pad2System — небольшое Windows-приложение для созда
 
 ## Скриншоты
 
-<p align="center">
-  <img src="docs/images/gamepad-empty.png" alt="Главная страница Pad2System — геймпад не подключён" width="48%">
-  <img src="docs/images/management-low-latency.png" alt="Настройки управления и частоты опроса" width="48%">
-</p>
-<p align="center">
-  <img src="docs/images/system-components.png" alt="Страница системных компонентов ViGEmBus и HidHide" width="80%">
-</p>
-
-Снимки показывают реальный интерфейс приложения: пустое состояние контроллера, настройки управления и состояние системных компонентов.
+Скриншоты интерфейса будут добавлены отдельными файлами в `docs/images/`. Не публикую здесь ссылки на отсутствующие файлы — они должны открываться прямо из репозитория.
 
 ## Установка
 
