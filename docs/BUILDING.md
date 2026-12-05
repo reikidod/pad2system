@@ -1,33 +1,79 @@
-# Windows x64 build
+# Сборка Pad2System
 
-## Supported toolchain
+## Поддерживаемое окружение
 
-- Windows 10/11 x64
-- Visual Studio 2022 Build Tools or Visual Studio 2022 with the Desktop development with C++ workload
-- CMake 3.24 or newer
-- Git available on PATH (CMake FetchContent uses Git)
+- Windows 10/11 x64.
+- Visual Studio 2022 или Build Tools с workload Desktop development with C++.
+- CMake 3.24+.
+- Git в PATH.
+- Интернет при первом запуске FetchContent.
 
-## Build
+## Зависимости сборки
 
-Run from the repository root in a Developer PowerShell:
+CMake загружает закреплённые версии исходников:
+- SDL2 release-2.30.11 — статическая библиотека.
+- Dear ImGui v1.91.8.
+- ViGEmClient v1.16.18.0 — статически компилируемый SDK клиента.
+
+ViGEmClient upstream объявлен retired. ViGEmBus — отдельный системный драйвер, необходимый для создания виртуального контроллера, но не нужен для компиляции. HidHide необязателен.
+
+## Сборка приложения
+
+Откройте Developer PowerShell в корне репозитория:
 
 ```powershell
 cmake -S . -B build -A x64
 cmake --build build --config Release --parallel
 ```
 
-The executable is written to `build/out/Pad2System.exe`.
+Результат: build/out/Pad2System.exe. Версия берётся из корневого файла VERSION.
 
-CMake fetches pinned source revisions of SDL2, Dear ImGui and ViGEmClient. The first configure requires internet access. SDL2, Dear ImGui and ViGEmClient are linked statically; Windows system libraries remain external.
+## Сборка Setup.exe
 
-## Runtime requirements
+Установите Inno Setup 6 или новее:
 
-- ViGEmBus must be installed in Windows for virtual Xbox 360 / DualShock 4 devices.
-- HidHide is optional.
-- `portable.txt` must be beside the executable to keep settings and profiles in the application folder.
+```powershell
+$version = (Get-Content VERSION -Raw).Trim()
+ISCC.exe "/DAppVersion=$version" installer/Pad2System.iss
+```
 
-## Validation status
+Результат: build/release/Pad2System-$version-Setup.exe.
 
-The build definition is newly added and has not yet been validated by a successful Windows CI run. A successful compile alone will not count as a runtime test. Test controller detection, Xbox 360 and DualShock 4 emulation, HidHide hide/unhide recovery, settings persistence, and moving the portable folder before publishing a release.
+Установщик копирует приложение и README/LICENSE, создаёт ярлыки и запись удаления. Драйверы ViGEmBus и HidHide в него не входят.
 
-The ViGEmClient upstream project is retired. Its pinned SDK is used only as a static client library; the ViGEmBus driver remains a separate Windows system dependency.
+## Сборка portable ZIP
+
+```powershell
+$version = (Get-Content VERSION -Raw).Trim()
+$stage = "build/stage/Pad2System"
+New-Item -ItemType Directory -Force $stage | Out-Null
+Copy-Item build/out/Pad2System.exe, portable.txt, README.md, LICENSE $stage
+New-Item -ItemType Directory -Force build/release | Out-Null
+Compress-Archive -Path "$stage/*" -DestinationPath "build/release/Pad2System-$version-portable.zip" -Force
+Copy-Item "build/release/Pad2System-$version-portable.zip" "build/release/Pad2System-win-x64.zip" -Force
+```
+
+Второе имя — совместимый alias для текущего встроенного обновлятора, который ищет строго Pad2System-win-x64.zip. Оба архива идентичны.
+
+## Статический анализ и тесты
+
+CI устанавливает cppcheck и запускает:
+
+```powershell
+cppcheck --enable=warning --error-exitcode=1 --inline-suppr --suppress=missingIncludeSystem --suppress=missingInclude --std=c++17 -I src src/main.cpp src/ui_widgets.h
+```
+
+Отдельного тестового проекта и CTest suite в репозитории сейчас нет. CI не заявляет о выполнении тестов, пока они не появятся.
+
+## GitHub Actions
+
+- Push и Pull Request в main запускают Windows x64 build и cppcheck.
+- Push тега vX.Y.Z дополнительно проверяет совпадение с VERSION, создаёт Setup.exe, portable ZIP и SHA-256, затем публикует GitHub Release.
+- Push в main сам по себе релиз не создаёт.
+- workflow_dispatch не публикует релизы; для публикации нужен tag push.
+
+## Runtime-проверка
+
+Перед распространением проверьте на Windows 10/11 x64 подключение физических контроллеров, виртуальные Xbox 360 и DualShock 4, оба слота, HidHide hide/unhide, сохранение настроек и профилей, перенос portable-папки и обновление через GitHub Releases.
+
+Компиляция не подтверждает эти runtime-сценарии.
