@@ -14,10 +14,10 @@ gh repo edit reikidod/pad2system --description "Универсальный эм�
 
 ## Topics
 
-Предлагаемые topics (13): gamepad, controller, gamepad-emulator, xbox360, dualshock4, vigem, steam, windows, windows-10, windows-11, cpp, cmake, sdl2.
+Предлагаемые topics (15): gamepad, controller, gamepad-emulator, emulator, xbox360, dualshock4, vigem, hidhide, steam, windows, windows-10, windows-11, cpp, imgui, sdl2.
 
 ```powershell
-gh repo edit reikidod/pad2system --add-topic gamepad --add-topic controller --add-topic gamepad-emulator --add-topic xbox360 --add-topic dualshock4 --add-topic vigem --add-topic steam --add-topic windows --add-topic windows-10 --add-topic windows-11 --add-topic cpp --add-topic cmake --add-topic sdl2
+gh repo edit reikidod/pad2system --add-topic gamepad --add-topic controller --add-topic gamepad-emulator --add-topic emulator --add-topic xbox360 --add-topic dualshock4 --add-topic vigem --add-topic hidhide --add-topic steam --add-topic windows --add-topic windows-10 --add-topic windows-11 --add-topic cpp --add-topic imgui --add-topic sdl2
 ```
 
 ## Discussions
@@ -45,7 +45,11 @@ $releaseId = gh api repos/reikidod/pad2system/releases/latest --jq .id
 gh api --method PATCH repos/reikidod/pad2system/releases/$releaseId -F make_latest=true
 ```
 
-## Private vulnerability reporting\n\nPrivate vulnerability reporting is not confirmed as enabled. Check **Settings → Security → Code security and analysis → Private vulnerability reporting** and enable it if desired. Until enabled, SECURITY.md instructs reporters to contact the maintainer privately through GitHub.\n\n## Social Preview
+## Private vulnerability reporting
+
+Private vulnerability reporting is not confirmed as enabled. Check **Settings → Security → Code security and analysis → Private vulnerability reporting** and enable it if desired. Until enabled, SECURITY.md instructs reporters to contact the maintainer privately through GitHub.
+
+## Social Preview
 
 SVG-заготовка находится в docs/images/social-preview.svg. Размер холста — 1280×640. Она содержит название, условный символ геймпада и краткое описание, без макета интерфейса. В репозитории нет отдельного файла иконки приложения, поэтому используется нейтральный векторный символ, а не выдуманная иконка приложения.
 
@@ -57,5 +61,5 @@ GitHub принимает растровый Social Preview. Откройте SV
 - Topics: отсутствуют.
 - Discussions: выключены.
 - Branch protection для main: выключена.
-- Latest stable release: v0.1.44.
-- Social Preview: не настроен.
+- Latest stable release: v0.1.47 (проверено 2026-12-05).
+- Social Preview: состояние настройки не подтверждено через доступные данные API; проверьте вручную в Settings → General → Social preview.
