@@ -32,18 +32,20 @@ $tileBrush = New-Object System.Drawing.Drawing2D.LinearGradientBrush(
     ([System.Drawing.Color]::FromArgb(255, 18, 33, 57))
 )
 $graphics.FillPath($tileBrush, $tile)
-$graphics.DrawPath((New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(180, 111, 181, 255), 3)), $tile)
+$tilePen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(180, 111, 181, 255), 3)
+$graphics.DrawPath($tilePen, $tile)
 
-# Controller shell: one continuous rounded body with two ergonomic grips.
+# Controller silhouette.
 $body = New-Object System.Drawing.Drawing2D.GraphicsPath
 $body.AddEllipse(31, 126, 91, 106)
 $body.AddEllipse(134, 126, 91, 106)
 $body.AddPath((New-RoundedPath 55 84 146 112 42), $false)
 $bodyBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 226, 239, 255))
+$bodyPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(145, 255, 255, 255), 2)
 $graphics.FillPath($bodyBrush, $body)
-$graphics.DrawPath((New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(145, 255, 255, 255), 2)), $body)
+$graphics.DrawPath($bodyPen, $body)
 
-# D-pad
+# D-pad.
 $dark = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 43, 74, 112))
 $blue = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 104, 170, 241))
 $graphics.FillPath($dark, (New-RoundedPath 77 116 20 57 6))
@@ -61,44 +63,75 @@ $buttons = @(
 foreach ($button in $buttons) {
     $fill = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 37, 65, 101))
     $pen = New-Object System.Drawing.Pen($button.C, 4)
+    $center = New-Object System.Drawing.SolidBrush($button.C)
     $graphics.FillEllipse($fill, $button.X - 10, $button.Y - 10, 20, 20)
     $graphics.DrawEllipse($pen, $button.X - 10, $button.Y - 10, 20, 20)
-    $graphics.FillEllipse((New-Object System.Drawing.SolidBrush($button.C)), $button.X - 3, $button.Y - 3, 6, 6)
+    $graphics.FillEllipse($center, $button.X - 3, $button.Y - 3, 6, 6)
+    $fill.Dispose()
+    $pen.Dispose()
+    $center.Dispose()
 }
-$graphics.FillPath((New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 74, 157, 255))), (New-RoundedPath 116 101 30 7 3))
+$touchBar = New-RoundedPath 116 101 30 7 3
+$graphics.FillPath((New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 74, 157, 255))), $touchBar)
 
-$stream = New-Object System.IO.MemoryStream
-$bitmap.Save($stream, [System.Drawing.Imaging.ImageFormat]::Png)
-$png = $stream.ToArray()
+# Windows shell icons need several sizes: small taskbar/list icons and large
+# Explorer/shortcut icons. Each ICO entry is a PNG payload for Vista+ Windows.
+$sizes = @(16, 24, 32, 48, 64, 128, 256)
+$images = @()
+foreach ($iconSize in $sizes) {
+    $scaled = New-Object System.Drawing.Bitmap($iconSize, $iconSize, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $scaledGraphics = [System.Drawing.Graphics]::FromImage($scaled)
+    $scaledGraphics.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+    $scaledGraphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
+    $scaledGraphics.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+    $scaledGraphics.DrawImage($bitmap, 0, 0, $iconSize, $iconSize)
+    $stream = New-Object System.IO.MemoryStream
+    $scaled.Save($stream, [System.Drawing.Imaging.ImageFormat]::Png)
+    $images += ,@{ Size = $iconSize; Bytes = $stream.ToArray() }
+    $stream.Dispose()
+    $scaledGraphics.Dispose()
+    $scaled.Dispose()
+}
+
 $directory = Split-Path -Parent $OutputPath
 New-Item -ItemType Directory -Force $directory | Out-Null
 $file = [System.IO.File]::Open($OutputPath, [System.IO.FileMode]::Create, [System.IO.FileAccess]::Write)
 $writer = New-Object System.IO.BinaryWriter($file)
 try {
-    $writer.Write([UInt16]0)       # reserved
-    $writer.Write([UInt16]1)       # ICO
-    $writer.Write([UInt16]1)       # image count
-    $writer.Write([Byte]0)         # 256px width is encoded as 0
-    $writer.Write([Byte]0)         # 256px height is encoded as 0
-    $writer.Write([Byte]0)         # palette
-    $writer.Write([Byte]0)         # reserved
-    $writer.Write([UInt16]1)       # planes
-    $writer.Write([UInt16]32)      # bits per pixel
-    $writer.Write([UInt32]$png.Length)
-    $writer.Write([UInt32]22)      # image offset
-    $writer.Write($png)
+    $writer.Write([UInt16]0)
+    $writer.Write([UInt16]1)
+    $writer.Write([UInt16]$images.Count)
+
+    $offset = 6 + (16 * $images.Count)
+    foreach ($entry in $images) {
+        $dimension = if ($entry.Size -eq 256) { 0 } else { [byte]$entry.Size }
+        $writer.Write([byte]$dimension)
+        $writer.Write([byte]$dimension)
+        $writer.Write([byte]0)
+        $writer.Write([byte]0)
+        $writer.Write([UInt16]1)
+        $writer.Write([UInt16]32)
+        $writer.Write([UInt32]$entry.Bytes.Length)
+        $writer.Write([UInt32]$offset)
+        $offset += $entry.Bytes.Length
+    }
+    foreach ($entry in $images) {
+        $writer.Write($entry.Bytes)
+    }
 }
 finally {
     $writer.Dispose()
     $file.Dispose()
-    $stream.Dispose()
     $graphics.Dispose()
     $bitmap.Dispose()
     $tile.Dispose()
     $tileBrush.Dispose()
+    $tilePen.Dispose()
     $body.Dispose()
     $bodyBrush.Dispose()
+    $bodyPen.Dispose()
     $dark.Dispose()
     $blue.Dispose()
+    $touchBar.Dispose()
 }
-Write-Host "Generated Pad2System icon: $OutputPath"
+Write-Host "Generated multi-size Pad2System icon ($($sizes -join ', ') px): $OutputPath"
