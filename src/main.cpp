@@ -2355,6 +2355,24 @@ static void triggerBar(const char* label, float v) {
     ImGui::ProgressBar(v, ImVec2(S(220), S(20)), t);
 }
 
+static void axisIndicator(const char* label, float value) {
+    ImGui::Text("%s %+.2f", label, value);
+    ImGui::SameLine(0, S(6));
+    const ImVec2 p = ImGui::GetCursorScreenPos();
+    const float w = S(76), h = S(7), center = p.x + w * 0.5f;
+    ImGui::Dummy(ImVec2(w, h));
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const ImVec2 a(p.x, p.y), b(p.x + w, p.y + h);
+    dl->AddRectFilled(a, b, ui::col::part, h * 0.5f);
+    const float extent = std::fabs(value) * w * 0.5f;
+    if (extent > 0.5f) {
+        const ImVec2 fillA(value >= 0.0f ? center : center - extent, p.y);
+        const ImVec2 fillB(value >= 0.0f ? center + extent : center, p.y + h);
+        dl->AddRectFilled(fillA, fillB, ui::col::accent, h * 0.5f);
+    }
+    dl->AddLine(ImVec2(center, p.y - S(1)), ImVec2(center, p.y + h + S(1)), ui::col::muted, S(1));
+}
+
 // ---------------------------------------------------------------- страницы
 
 static void refreshControllerList() {
@@ -2366,21 +2384,21 @@ static void refreshControllerList() {
 
 static void drawNoControllerCard(ImVec2 center, float width) {
     ImDrawList* dl = ImGui::GetWindowDrawList();
-    const float cardW = std::min(width, S(460));
-    const float cardH = S(178);
+    const float cardW = std::min(width, S(480));
+    const float cardH = S(156);
     const ImVec2 a(center.x - cardW * 0.5f, center.y - cardH * 0.5f);
     const ImVec2 b(center.x + cardW * 0.5f, center.y + cardH * 0.5f);
     dl->AddRectFilled(a, b, ui::col::panel, S(12));
     dl->AddRect(a, b, ui::col::line, S(12), 0, S(1));
-    ui::drawIcon(dl, 0, ImVec2(center.x, a.y + S(28)), S(24), ui::col::accent, S(2));
-    ui::textCentered(dl, ImVec2(center.x, a.y + S(58)), "Геймпад не подключён", S(19), ui::col::text);
-    ui::textCentered(dl, ImVec2(center.x, a.y + S(88)), "Подключите по USB или Bluetooth.", S(12.5f), ui::col::muted);
-    ui::textCentered(dl, ImVec2(center.x, a.y + S(108)), "Нажмите любую кнопку и проверьте драйверы.", S(12.5f), ui::col::muted);
+    ui::drawIcon(dl, 0, ImVec2(center.x, a.y + S(27)), S(32), ui::col::accent, S(2));
+    ui::textCentered(dl, ImVec2(center.x, a.y + S(57)), "Геймпад не подключён", S(20), ui::col::text);
+    ui::textCentered(dl, ImVec2(center.x, a.y + S(85)), "Подключите по USB или Bluetooth.", S(14), ui::col::muted);
+    ui::textCentered(dl, ImVec2(center.x, a.y + S(105)), "Нажмите любую кнопку и проверьте драйверы.", S(14), ui::col::muted);
 
     const ImVec2 saved = ImGui::GetCursorScreenPos();
     ImGui::SetCursorScreenPos(ImVec2(center.x - S(76), b.y - S(38)));
     ImGui::PushID("refresh_controller_list");
-    if (ImGui::Button("Обновить список", ImVec2(S(152), S(30)))) refreshControllerList();
+    if (ImGui::Button("Обновить список", ImVec2(S(152), S(32)))) refreshControllerList();
     ImGui::PopID();
     ImGui::SetCursorScreenPos(saved);
 }
@@ -2501,10 +2519,13 @@ static void pageHome() {
         ImDrawList* dl = ImGui::GetWindowDrawList();
         const float padH = W * 0.60f;
         dl->AddRectFilled(padOrigin, ImVec2(padOrigin.x + W, padOrigin.y + padH),
-                          IM_COL32(5, 8, 14, 176), S(10));
+                          IM_COL32(5, 8, 14, 132), S(10));
         const ImVec2 afterPad = ImGui::GetCursorScreenPos();
-        drawNoControllerCard(ImVec2(padOrigin.x + W * 0.5f, padOrigin.y + padH * 0.5f), W);
         ImGui::SetCursorScreenPos(afterPad);
+        const float cardHeight = S(156);
+        drawNoControllerCard(ImVec2(padOrigin.x + W * 0.5f,
+                                    padOrigin.y + padH + S(12) + cardHeight * 0.5f), W);
+        ImGui::Dummy(ImVec2(W, S(168)));
     }
 
     if (out.hovered >= 0 && out.hovered < kBtnCount + 8) {
@@ -2572,9 +2593,13 @@ static void pageHome() {
         ImGui::Dummy(ImVec2(1, S(3)));
         ImGui::TextColored(V(ui::col::muted), "Стики");
         ImGui::SameLine(0, S(12));
-        ImGui::Text("Левый  X %+.2f  Y %+.2f", vs().st.lx, vs().st.ly);
-        ImGui::SameLine(0, S(16));
-        ImGui::Text("Правый  X %+.2f  Y %+.2f", vs().st.rx, vs().st.ry);
+        axisIndicator("L X", vs().st.lx);
+        ImGui::SameLine(0, S(14));
+        axisIndicator("L Y", vs().st.ly);
+        ImGui::SameLine(0, S(20));
+        axisIndicator("R X", vs().st.rx);
+        ImGui::SameLine(0, S(14));
+        axisIndicator("R Y", vs().st.ry);
         ImGui::TextColored(V(ui::col::muted), "Триггеры");
         ImGui::SameLine(0, S(12));
         ImGui::ProgressBar(vs().st.lt, ImVec2(S(100), S(9)), ps ? "L2" : "LT");
@@ -2598,7 +2623,8 @@ static void pageHome() {
     if (!ad && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
         ImGui::SetTooltip("Сначала подключите геймпад");
     ImGui::SameLine();
-    if (g.s.padView == 0) ImGui::TextColored(V(ui::col::muted), "Оранжевая точка на схеме — кнопка переназначена.");
+    if (showPad && ad && g.s.padView == 0)
+        ImGui::TextColored(V(ui::col::muted), "Оранжевая точка на схеме — кнопка переназначена.");
 }
 
 static void pageButtons() {
@@ -3421,7 +3447,7 @@ static void drawBrand() {
     ui::drawIcon(dl, 0, ImVec2((a.x + b.x) * 0.5f, (a.y + b.y) * 0.5f), S(21), IM_COL32(10, 20, 40, 255), S(2.0f));
     ImFont* tf = U.fontTitle ? U.fontTitle : ImGui::GetFont();
     dl->AddText(tf, S(22), ImVec2(a.x + S(54), a.y - S(2)), ui::col::text, "Pad2System");
-    dl->AddText(ImGui::GetFont(), S(12.5f), ImVec2(a.x + S(54), a.y + S(24)), ui::col::muted, "универсальный контроллер");
+    dl->AddText(ImGui::GetFont(), S(11.5f), ImVec2(a.x + S(54), a.y + S(25)), ui::col::muted, "универсальный контроллер");
 }
 
 static void drawSidebarFooter(float sideW) {
@@ -3446,7 +3472,7 @@ static void drawSidebarFooter(float sideW) {
     std::snprintf(virtualType, sizeof virtualType, "%s%s",
                   g.s.mode == 1 ? "виртуальный DualShock 4" : "виртуальный Xbox 360",
                   g.slot[1].emu.running ? " × 2" : "");
-    dl->AddText(ImGui::GetFont(), S(12.5f), ImVec2(p.x + S(28), p.y + S(26)),
+    dl->AddText(ImGui::GetFont(), S(11.5f), ImVec2(p.x + S(28), p.y + S(27)),
                 ui::col::muted, virtualType);
     ImGui::Dummy(ImVec2(1, S(54)));
 
@@ -3490,10 +3516,11 @@ static void drawHeader() {
 
     // справа: какой геймпад показывать, выбор устройства и режим эмуляции
     const bool two = slotCount() > 1;
-    const float comboW = S(220), gap = S(12);
+    const float gap = S(12);
     const float segW = ui::segmentedWidth("Xbox 360", "DualShock 4", g.scale);
     const float viewW = two ? ui::segmentedWidth("1", "2", g.scale) + gap : 0.0f;
-    float x = std::max(start.x + S(240), start.x + avail - (comboW + gap + segW + viewW));
+    const float comboW = std::clamp(avail - S(240) - gap - segW - viewW, S(160), S(220));
+    const float x = start.x + avail - (comboW + gap + segW + viewW);
     ImGui::SetCursorPos(ImVec2(x, start.y + S(2)));
     if (two) {
         int v = g.view;
@@ -3593,9 +3620,9 @@ static void drawUI() {
     ImGui::PopStyleColor();
     drawBrand();
 
-    const float footerHeight = S(142);
+    const float footerHeight = S(146);
     ImGui::SetCursorPos(ImVec2(0, S(76)));
-    const float navHeight = std::max(S(96), ImGui::GetContentRegionAvail().y - footerHeight);
+    const float navHeight = std::max(0.0f, ImGui::GetContentRegionAvail().y - footerHeight - S(4));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(S(16), 0));
     ImGui::PushStyleColor(ImGuiCol_ChildBg, V(ui::col::side));
     ImGui::BeginChild("side_navigation", ImVec2(0, navHeight), 0,
@@ -3707,12 +3734,12 @@ int main(int argc, char** argv) {
     g.scale = std::clamp(dpi / 96.0f, 1.0f, 3.0f);
 
     SDL_Window* win = SDL_CreateWindow("Pad2System", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, (int)(1180 * g.scale),
-                                       (int)(780 * g.scale), SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
+                                       (int)(810 * g.scale), SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
     if (!win) {
         MessageBoxA(nullptr, SDL_GetError(), "pad2steam", MB_ICONERROR);
         return 1;
     }
-    SDL_SetWindowMinimumSize(win, (int)(1080 * g.scale), (int)(600 * g.scale));
+    SDL_SetWindowMinimumSize(win, (int)(1000 * g.scale), (int)(700 * g.scale));
     SDL_Renderer* ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED);  // без vsync: цикл геймпада не блокируется
     if (!ren) ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_SOFTWARE);
     if (!ren) {

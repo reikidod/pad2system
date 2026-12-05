@@ -48,7 +48,7 @@ static const ImU32 panel     = IM_COL32(31, 35, 48, 255);
 static const ImU32 panelHi   = IM_COL32(40, 45, 62, 255);
 static const ImU32 line      = IM_COL32(58, 64, 86, 255);
 static const ImU32 text      = IM_COL32(226, 230, 242, 255);
-static const ImU32 muted     = IM_COL32(139, 146, 170, 255);
+static const ImU32 muted     = IM_COL32(157, 166, 190, 255);
 static const ImU32 accent    = IM_COL32(79, 156, 255, 255);
 static const ImU32 good      = IM_COL32(72, 199, 128, 255);
 static const ImU32 warn      = IM_COL32(246, 183, 60, 255);
@@ -331,7 +331,7 @@ inline PadViewOut drawGamepad(const char* id, PadViewState& st, const PadViewIn&
             hoverRing(c, r, btn);
             badge(btn, ImVec2(c.x + r * 0.8f, c.y - r * 0.8f));
         }
-        if (cap && *cap) textCentered(dl, ImVec2(c.x, c.y + (pill ? r * 2.4f : r + 9 * sc)), cap, 10.5f * sc, alpha(col::muted, 0.9f));
+        if (cap && *cap) textCentered(dl, ImVec2(c.x, c.y + (pill ? r * 2.4f : r + 9 * sc)), cap, 10.5f * sc, col::muted);
     };
     if (!in.ps) {
         smallBtn(PB_BACK, P(0.435f, 0.395f), R(0.0135f), "back", "BACK", false);
@@ -374,7 +374,7 @@ inline PadViewOut drawGamepad(const char* id, PadViewState& st, const PadViewIn&
         dl->AddRect(a, b, mix(col::partEdge, col::accent, gt), R(0.018f), 0, 1.6f * sc);
         if (gt > 0.02f) dl->AddRect(a, b, alpha(col::accent, 0.5f * gt), R(0.018f), 0, 5.0f * sc);
         hoverRect(a, b, R(0.018f), PB_TOUCH);
-        textCentered(dl, ImVec2((a.x + b.x) * 0.5f, b.y - 11 * sc), "TOUCHPAD", 10.0f * sc, alpha(col::muted, 0.7f));
+        textCentered(dl, ImVec2((a.x + b.x) * 0.5f, b.y - 11 * sc), "TOUCHPAD", 10.0f * sc, col::muted);
         for (int f = 0; f < 2; ++f) {
             if (!in.tpDown[f]) continue;
             ImVec2 fp(a.x + std::clamp(in.tpX[f], 0.0f, 1.0f) * (b.x - a.x), a.y + std::clamp(in.tpY[f], 0.0f, 1.0f) * (b.y - a.y));
@@ -519,10 +519,10 @@ inline int navSidebar(const char* id, const NavItem* items, int n, int selected,
 
         if (newGroup) {
             ImGui::Dummy(ImVec2(1.0f, lastGroup ? 7.0f * scale : 3.0f * scale));
-            const float groupFontSize = ImGui::GetFontSize() * 0.76f;
+            const float groupFontSize = 11.5f * scale;
             const ImVec2 groupPos = ImGui::GetCursorScreenPos();
             dl->AddText(ImGui::GetFont(), groupFontSize,
-                        ImVec2(groupPos.x + 8.0f * scale, groupPos.y),
+                        ImVec2(groupPos.x + 15.0f * scale, groupPos.y),
                         col::muted, items[i].group);
             ImGui::Dummy(ImVec2(1.0f, groupFontSize + 3.0f * scale));
             lastGroup = items[i].group;
@@ -532,7 +532,7 @@ inline int navSidebar(const char* id, const NavItem* items, int n, int selected,
         ImGui::PushID(i);
         ImGui::InvisibleButton("item", ImVec2(w, h));
         const bool hv = ImGui::IsItemHovered();
-        const bool focused = ImGui::IsItemFocused();
+        const bool focused = ImGui::GetIO().NavActive && ImGui::IsItemFocused();
         if (ImGui::IsItemClicked()) clicked = i;
         ImGui::PopID();
 
