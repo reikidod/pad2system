@@ -77,7 +77,7 @@ Since v0.1.45, every published release includes `Pad2System-X.Y.Z-Setup.exe` and
 ### Portable ZIP
 
 1. Download `Pad2System-X.Y.Z-portable.zip` from Releases and extract it to a permanent folder.
-2. Keep portable.txt next to Pad2System.exe.
+2. Keep `portable.txt` next to `Pad2System.exe`.
 3. Run the EXE. Settings and profiles will be stored beside the application.
 
 Without portable.txt, the application uses %APPDATA%\pad2steam.
