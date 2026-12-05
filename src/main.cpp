@@ -3510,6 +3510,21 @@ static void drawSidebarFooter(float sideW) {
     }
 }
 
+static const char* pageSubtitle() {
+    if (U.page != 0) return kPages[U.page].sub;
+
+    Dev* ad = activeDev();
+    if (!ad)
+        return "Подключите геймпад по USB или Bluetooth — он появится здесь автоматически.";
+    if (g.s.padView == 2)
+        return "Визуализация выключена. Выберите «Схема» или «Простой» в настройке «Оверлей».";
+    if (vs().paused)
+        return "Геймпад на паузе. Нажмите «Включить геймпад» или используйте Ctrl+Alt+F10.";
+    if (!vs().emu.running)
+        return "Геймпад обнаружен. Запустите эмуляцию, чтобы передавать ввод в Steam.";
+    return "Проверяйте нажатия в реальном времени. Нажмите кнопку на схеме, чтобы изменить её назначение.";
+}
+
 static void drawHeader() {
     Dev* ad = activeDev();
     const ImVec2 start = ImGui::GetCursorPos();
@@ -3577,7 +3592,7 @@ static void drawHeader() {
     }
 
     ImGui::SetCursorPos(ImVec2(start.x, titleBottom));
-    ImGui::TextColored(V(ui::col::muted), "%s", kPages[U.page].sub);
+    ImGui::TextColored(V(ui::col::muted), "%s", pageSubtitle());
     ImGui::Dummy(ImVec2(1, S(8)));
 }
 
