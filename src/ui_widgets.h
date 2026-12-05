@@ -511,8 +511,8 @@ inline int navSidebar(const char* id, const NavItem* items, int n, int selected,
     const float dt = ImGui::GetIO().DeltaTime;
     const float k = 1.0f - std::exp(-dt * 16.0f);
     const float w = ImGui::GetContentRegionAvail().x;
-    const float h = 44.0f * scale;
-    const float rowGap = 7.0f * scale;
+    const float h = 39.0f * scale;
+    const float rowGap = 2.0f * scale;
     ImGui::PushID(id);
 
     const char* lastGroup = nullptr;
@@ -521,14 +521,14 @@ inline int navSidebar(const char* id, const NavItem* items, int n, int selected,
             (!lastGroup || std::strcmp(lastGroup, items[i].group) != 0);
 
         if (newGroup) {
-            // Отдельный вертикальный ритм для заголовков секций:
-            // они больше не прижимаются к соседним пунктам меню.
-            ImGui::Dummy(ImVec2(1.0f, lastGroup ? 11.0f * scale : 3.0f * scale));
-            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + 10.0f * scale);
+            ImGui::Dummy(ImVec2(1.0f, lastGroup ? 7.0f * scale : 3.0f * scale));
+            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + 8.0f * scale);
             ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0.0f, 0.0f));
+            ImGui::PushFont(ImGui::GetFont());
             ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(col::muted), "%s", items[i].group);
+            ImGui::PopFont();
             ImGui::PopStyleVar();
-            ImGui::Dummy(ImVec2(1.0f, 7.0f * scale));
+            ImGui::Dummy(ImVec2(1.0f, 3.0f * scale));
             lastGroup = items[i].group;
         }
 
@@ -536,6 +536,7 @@ inline int navSidebar(const char* id, const NavItem* items, int n, int selected,
         ImGui::PushID(i);
         ImGui::InvisibleButton("item", ImVec2(w, h));
         const bool hv = ImGui::IsItemHovered();
+        const bool focused = ImGui::IsItemFocused();
         if (ImGui::IsItemClicked()) clicked = i;
         ImGui::PopID();
 
@@ -545,30 +546,34 @@ inline int navSidebar(const char* id, const NavItem* items, int n, int selected,
 
         const ImVec2 a(p.x, p.y), b(p.x + w, p.y + h);
         const float bgA = 0.075f * hvv + 0.17f * sl;
-        if (bgA > 0.003f) dl->AddRectFilled(a, b, alpha(col::accent, bgA), 9.0f * scale);
+        if (bgA > 0.003f) dl->AddRectFilled(a, b, alpha(col::accent, bgA), 8.0f * scale);
         if (sl > 0.02f) {
-            const float bh = h * 0.54f * sl;
-            dl->AddRectFilled(
-                ImVec2(a.x, (a.y + b.y) * 0.5f - bh * 0.5f),
-                ImVec2(a.x + 3.0f * scale, (a.y + b.y) * 0.5f + bh * 0.5f),
-                col::accent, 2.0f * scale);
+            const float bh = h * 0.56f * sl;
+            dl->AddRectFilled(ImVec2(a.x, (a.y + b.y) * 0.5f - bh * 0.5f),
+                              ImVec2(a.x + 3.0f * scale, (a.y + b.y) * 0.5f + bh * 0.5f),
+                              col::accent, 2.0f * scale);
         }
+        if (focused)
+            dl->AddRect(ImVec2(a.x + S(1), a.y + S(1)), ImVec2(b.x - S(1), b.y - S(1)),
+                        alpha(col::accent, 0.9f), 7.0f * scale, 0, 1.2f * scale);
 
         const float t = std::max(hvv * 0.8f, sl);
         const ImU32 tc = mix(col::muted, col::text, t);
         const ImU32 ic = mix(col::muted, col::accent, std::max(hvv * 0.7f, sl));
-        const float shift = 2.0f * scale * hvv;
+        const float shift = 1.5f * scale * hvv;
         drawIcon(dl, items[i].icon,
-                 ImVec2(a.x + 25.0f * scale + shift, (a.y + b.y) * 0.5f),
-                 17.0f * scale, ic, 1.7f * scale);
+                 ImVec2(a.x + 23.0f * scale + shift, (a.y + b.y) * 0.5f),
+                 16.0f * scale, ic, 1.6f * scale);
 
         ImFont* font = ImGui::GetFont();
         const float fontSize = ImGui::GetFontSize();
-        const ImVec2 textSize = font->CalcTextSizeA(fontSize, FLT_MAX, 0.0f, items[i].label);
+        const float textLeft = a.x + 46.0f * scale + shift;
+        const float textRight = b.x - (items[i].badge ? 30.0f : 10.0f) * scale;
+        dl->PushClipRect(ImVec2(textLeft, a.y), ImVec2(std::max(textLeft, textRight), b.y), true);
         dl->AddText(font, fontSize,
-                    ImVec2(a.x + 50.0f * scale + shift,
-                           (a.y + b.y) * 0.5f - textSize.y * 0.5f),
+                    ImVec2(textLeft, (a.y + b.y) * 0.5f - fontSize * 0.5f),
                     tc, items[i].label);
+        dl->PopClipRect();
 
         if (items[i].badge) {
             const ImU32 bc = items[i].badge == 2 ? col::bad : col::warn;
@@ -578,8 +583,6 @@ inline int navSidebar(const char* id, const NavItem* items, int n, int selected,
             dl->AddCircleFilled(center, 4.5f * scale, bc, 16);
         }
 
-        // Явно задаём следующую позицию, чтобы высота строки и отступ
-        // одинаково работали при любом масштабе интерфейса.
         ImGui::SetCursorScreenPos(ImVec2(p.x, p.y + h + rowGap));
     }
 
