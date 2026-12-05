@@ -4,6 +4,8 @@
 
 #define NOMINMAX
 #include <windows.h>
+#include <cfgmgr32.h>
+#include <setupapi.h>
 #include <bcrypt.h>
 #include <bluetoothapis.h>
 #include <shellapi.h>
@@ -715,6 +717,88 @@ static void assignDevice(int slot, SDL_JoystickID id) {
     markDirty();
 }
 
+// Определяем виртуальные устройства именно по PnP-родителю ViGEmBus,
+// а не по VID/PID: эмулируемый DualShock 4 намеренно совпадает с настоящим.
+static std::wstring utf8PathToWide(const char* value) {
+    if (!value || !*value) return {};
+    int length = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, value, -1, nullptr, 0);
+    if (length <= 1) return {};
+    std::wstring result((size_t)length, L'\\0');
+    if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, value, -1, result.data(), length)) return {};
+    result.pop_back();
+    return result;
+}
+
+static bool isVigemControllerPath(const char* path, bool& resolved) {
+    resolved = false;
+    const std::wstring devicePath = utf8PathToWide(path);
+    if (devicePath.empty()) return false;
+
+    HDEVINFO devices = SetupDiGetClassDevsW(nullptr, nullptr, nullptr,
+        DIGCF_ALLCLASSES | DIGCF_PRESENT | DIGCF_DEVICEINTERFACE);
+    if (devices == INVALID_HANDLE_VALUE) return false;
+
+    SP_DEVICE_INTERFACE_DATA interfaceData{};
+    interfaceData.cbSize = sizeof(interfaceData);
+    if (!SetupDiOpenDeviceInterfaceW(devices, devicePath.c_str(), 0, &interfaceData)) {
+        SetupDiDestroyDeviceInfoList(devices);
+        return false;
+    }
+
+    DWORD required = 0;
+    SetupDiGetDeviceInterfaceDetailW(devices, &interfaceData, nullptr, 0, &required, nullptr);
+    if (required == 0) {
+        SetupDiDestroyDeviceInfoList(devices);
+        return false;
+    }
+
+    std::vector<BYTE> detailBuffer(required);
+    auto* detail = reinterpret_cast<SP_DEVICE_INTERFACE_DETAIL_DATA_W*>(detailBuffer.data());
+    detail->cbSize = sizeof(SP_DEVICE_INTERFACE_DETAIL_DATA_W);
+    SP_DEVINFO_DATA deviceInfo{};
+    deviceInfo.cbSize = sizeof(deviceInfo);
+    if (!SetupDiGetDeviceInterfaceDetailW(devices, &interfaceData, detail, required, nullptr, &deviceInfo)) {
+        SetupDiDestroyDeviceInfoList(devices);
+        return false;
+    }
+    resolved = true;
+
+    DEVINST current = deviceInfo.DevInst;
+    bool isVigem = false;
+    for (int depth = 0; depth < 12; ++depth) {
+        wchar_t instanceId[MAX_DEVICE_ID_LEN]{};
+        if (CM_Get_Device_IDW(current, instanceId, MAX_DEVICE_ID_LEN, 0) != CR_SUCCESS) break;
+
+        SP_DEVINFO_DATA ancestor{};
+        ancestor.cbSize = sizeof(ancestor);
+        if (SetupDiOpenDeviceInfoW(devices, instanceId, nullptr, 0, &ancestor)) {
+            BYTE hardwareIds[4096]{};
+            DWORD propertyType = 0;
+            if (SetupDiGetDeviceRegistryPropertyW(devices, &ancestor, SPDRP_HARDWAREID,
+                    &propertyType, hardwareIds, sizeof(hardwareIds), nullptr) && propertyType == REG_MULTI_SZ) {
+                for (const wchar_t* id = reinterpret_cast<const wchar_t*>(hardwareIds); *id;
+                     id += std::wcslen(id) + 1) {
+                    std::wstring normalized(id);
+                    std::transform(normalized.begin(), normalized.end(), normalized.begin(),
+                        [](wchar_t ch) { return (wchar_t)towupper(ch); });
+                    if (normalized == L"NEFARIUS\\VIGEMBUS\\GEN1" || normalized == L"ROOT\\VIGEMBUS") {
+                        isVigem = true;
+                        break;
+                    }
+                }
+            }
+        }
+        if (isVigem) break;
+
+        DEVINST parent = 0;
+        if (CM_Get_Parent(&parent, current, 0) != CR_SUCCESS) break;
+        current = parent;
+    }
+
+    SetupDiDestroyDeviceInfoList(devices);
+    return isVigem;
+}
+
 static void addDevice(int index) {
     SDL_GameController* gc = SDL_GameControllerOpen(index);
     if (!gc) return;
@@ -725,8 +809,12 @@ static void addDevice(int index) {
             return; // уже есть — закрываем повторно открытый SDL handle
         }
     }
-    // Виртуальный геймпад, созданный нами, тоже виден системе — его игнорируем.
-    if (emuRunning() && SDL_GetTicks64() - g.emuStartedAt < 4000) {
+    // Игнорируем только собственные устройства ViGEmBus. Если SDL не смог
+    // предоставить путь устройства, сохраняем короткий защитный fallback.
+    const char* devicePath = SDL_JoystickPath(SDL_GameControllerGetJoystick(gc));
+    bool pathResolved = false;
+    const bool ownVirtualDevice = isVigemControllerPath(devicePath, pathResolved);
+    if (ownVirtualDevice || (!pathResolved && emuRunning() && SDL_GetTicks64() - g.emuStartedAt < 4000)) {
         SDL_GameControllerClose(gc);
         return;
     }
