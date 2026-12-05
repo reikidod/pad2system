@@ -512,54 +512,77 @@ inline int navSidebar(const char* id, const NavItem* items, int n, int selected,
     const float k = 1.0f - std::exp(-dt * 16.0f);
     const float w = ImGui::GetContentRegionAvail().x;
     const float h = 44.0f * scale;
+    const float rowGap = 7.0f * scale;
     ImGui::PushID(id);
+
     const char* lastGroup = nullptr;
     for (int i = 0; i < n; ++i) {
-        if (items[i].group && (!lastGroup || std::strcmp(lastGroup, items[i].group) != 0)) {
-            if (lastGroup) ImGui::Dummy(ImVec2(1, 5.0f * scale));
-            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + 8.0f * scale);
+        const bool newGroup = items[i].group &&
+            (!lastGroup || std::strcmp(lastGroup, items[i].group) != 0);
+
+        if (newGroup) {
+            // Отдельный вертикальный ритм для заголовков секций:
+            // они больше не прижимаются к соседним пунктам меню.
+            ImGui::Dummy(ImVec2(1.0f, lastGroup ? 11.0f * scale : 3.0f * scale));
+            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + 10.0f * scale);
+            ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0.0f, 0.0f));
             ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(col::muted), "%s", items[i].group);
-            ImGui::Dummy(ImVec2(1, 2.0f * scale));
+            ImGui::PopStyleVar();
+            ImGui::Dummy(ImVec2(1.0f, 7.0f * scale));
             lastGroup = items[i].group;
         }
-        ImVec2 p = ImGui::GetCursorScreenPos();
+
+        const ImVec2 p = ImGui::GetCursorScreenPos();
         ImGui::PushID(i);
         ImGui::InvisibleButton("item", ImVec2(w, h));
-        bool hv = ImGui::IsItemHovered();
+        const bool hv = ImGui::IsItemHovered();
         if (ImGui::IsItemClicked()) clicked = i;
         ImGui::PopID();
-        ImGui::SetCursorScreenPos(ImVec2(p.x, p.y + h + 3.0f * scale));
 
         an.hover[i] += ((hv ? 1.0f : 0.0f) - an.hover[i]) * k;
         an.sel[i] += ((i == selected ? 1.0f : 0.0f) - an.sel[i]) * k;
-        float hvv = an.hover[i], sl = an.sel[i];
+        const float hvv = an.hover[i], sl = an.sel[i];
 
-        ImVec2 a(p.x, p.y), b(p.x + w, p.y + h);
-        ImU32 bgc = mix(alpha(col::accent, 0.0f), col::accent, 0.0f);
-        (void)bgc;
-        float bgA = 0.08f * hvv + 0.16f * sl;
-        if (bgA > 0.003f) dl->AddRectFilled(a, b, alpha(col::accent, bgA), 10.0f * scale);
+        const ImVec2 a(p.x, p.y), b(p.x + w, p.y + h);
+        const float bgA = 0.075f * hvv + 0.17f * sl;
+        if (bgA > 0.003f) dl->AddRectFilled(a, b, alpha(col::accent, bgA), 9.0f * scale);
         if (sl > 0.02f) {
-            float bh = h * 0.56f * sl;
-            dl->AddRectFilled(ImVec2(a.x, (a.y + b.y) * 0.5f - bh * 0.5f), ImVec2(a.x + 3.5f * scale, (a.y + b.y) * 0.5f + bh * 0.5f),
-                              col::accent, 2.0f);
+            const float bh = h * 0.54f * sl;
+            dl->AddRectFilled(
+                ImVec2(a.x, (a.y + b.y) * 0.5f - bh * 0.5f),
+                ImVec2(a.x + 3.0f * scale, (a.y + b.y) * 0.5f + bh * 0.5f),
+                col::accent, 2.0f * scale);
         }
-        float t = std::max(hvv * 0.8f, sl);
-        ImU32 tc = mix(col::muted, col::text, t);
-        ImU32 ic = mix(col::muted, col::accent, std::max(hvv * 0.7f, sl));
-        float shift = 3.0f * scale * hvv;
-        drawIcon(dl, items[i].icon, ImVec2(a.x + 24.0f * scale + shift, (a.y + b.y) * 0.5f), 17.0f * scale, ic, 1.7f * scale);
-        ImFont* f = ImGui::GetFont();
-        float fs = ImGui::GetFontSize();
-        ImVec2 ts = f->CalcTextSizeA(fs, FLT_MAX, 0.0f, items[i].label);
-        dl->AddText(f, fs, ImVec2(a.x + 46.0f * scale + shift, (a.y + b.y) * 0.5f - ts.y * 0.5f), tc, items[i].label);
+
+        const float t = std::max(hvv * 0.8f, sl);
+        const ImU32 tc = mix(col::muted, col::text, t);
+        const ImU32 ic = mix(col::muted, col::accent, std::max(hvv * 0.7f, sl));
+        const float shift = 2.0f * scale * hvv;
+        drawIcon(dl, items[i].icon,
+                 ImVec2(a.x + 25.0f * scale + shift, (a.y + b.y) * 0.5f),
+                 17.0f * scale, ic, 1.7f * scale);
+
+        ImFont* font = ImGui::GetFont();
+        const float fontSize = ImGui::GetFontSize();
+        const ImVec2 textSize = font->CalcTextSizeA(fontSize, FLT_MAX, 0.0f, items[i].label);
+        dl->AddText(font, fontSize,
+                    ImVec2(a.x + 50.0f * scale + shift,
+                           (a.y + b.y) * 0.5f - textSize.y * 0.5f),
+                    tc, items[i].label);
+
         if (items[i].badge) {
-            ImU32 bc = items[i].badge == 2 ? col::bad : col::warn;
-            float pulse = 0.65f + 0.35f * std::sin((float)ImGui::GetTime() * 4.0f);
-            dl->AddCircleFilled(ImVec2(b.x - 16.0f * scale, (a.y + b.y) * 0.5f), 9.0f * scale * pulse, alpha(bc, 0.25f), 20);
-            dl->AddCircleFilled(ImVec2(b.x - 16.0f * scale, (a.y + b.y) * 0.5f), 4.5f * scale, bc, 16);
+            const ImU32 bc = items[i].badge == 2 ? col::bad : col::warn;
+            const float pulse = 0.65f + 0.35f * std::sin((float)ImGui::GetTime() * 4.0f);
+            const ImVec2 center(b.x - 16.0f * scale, (a.y + b.y) * 0.5f);
+            dl->AddCircleFilled(center, 9.0f * scale * pulse, alpha(bc, 0.25f), 20);
+            dl->AddCircleFilled(center, 4.5f * scale, bc, 16);
         }
+
+        // Явно задаём следующую позицию, чтобы высота строки и отступ
+        // одинаково работали при любом масштабе интерфейса.
+        ImGui::SetCursorScreenPos(ImVec2(p.x, p.y + h + rowGap));
     }
+
     ImGui::PopID();
     return clicked;
 }
