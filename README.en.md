@@ -66,18 +66,17 @@ The Pad2System Setup does not install system drivers. Install them separately wi
 
 ### Setup installer
 
-Releases built by the new tag-based workflow will contain Pad2System-X.Y.Z-Setup.exe and a portable ZIP.
+Since v0.1.45, every published release includes `Pad2System-X.Y.Z-Setup.exe` and a portable ZIP.
 
 1. Open [Releases](https://github.com/reikidod/pad2system/releases).
 2. Download Setup.exe, run it and choose an installation folder.
 3. Start Pad2System from the Start menu or desktop.
 4. Install ViGEmBus if it is not already installed.
 
-Release v0.1.44 predates the installer and contains only Pad2System-win-x64.zip.
 
 ### Portable ZIP
 
-1. Download the ZIP from Releases and extract it to a permanent folder.
+1. Download `Pad2System-X.Y.Z-portable.zip` from Releases and extract it to a permanent folder.
 2. Keep portable.txt next to Pad2System.exe.
 3. Run the EXE. Settings and profiles will be stored beside the application.
 
@@ -159,6 +158,7 @@ See [docs/BUILDING.md](docs/BUILDING.md).
 ├── docs/ (build instructions, repository setup, images)
 ├── installer/ (Inno Setup)
 ├── src/ (C++ application, UI, updater, version resource)
+├── tools/ (Windows icon generator)
 ├── CMakeLists.txt
 ├── VERSION
 ├── CHANGELOG.md
