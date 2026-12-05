@@ -140,12 +140,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view "${{ steps.release_meta.outputs.tag }}" *> $null
-          if ($LASTEXITCODE -eq 0) {
+          # Listing releases returns exit code 0 even when this tag is not present.
+          # Avoid treating gh release view's expected 404 as a PowerShell step failure.
+          $tags = @(gh release list --limit 100 --json tagName --jq '.[].tagName')
+          if ($LASTEXITCODE -ne 0) { throw "Unable to query existing GitHub Releases." }
+          $tag = "${{ steps.release_meta.outputs.tag }}"
+          if ($tags -contains $tag) {
             "exists=true" >> $env:GITHUB_OUTPUT
-            Write-Host "Release already exists; nothing to publish."
+            Write-Host "Release $tag already exists; nothing to publish."
           } else {
             "exists=false" >> $env:GITHUB_OUTPUT
+            Write-Host "Release $tag does not exist; publishing it now."
           }
 
       - name: Download build packages
