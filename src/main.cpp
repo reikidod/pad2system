@@ -2468,7 +2468,13 @@ static void pageHome() {
             if (act) ImGui::PopStyleColor(2);
         }
         ImGui::SameLine(0, S(20));
+        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(S(5), S(5)));
+        ImGui::PushStyleColor(ImGuiCol_FrameBg, V(ui::col::panelHi));
+        ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, V(ui::alpha(ui::col::accent, 0.22f)));
+        ImGui::PushStyleColor(ImGuiCol_CheckMark, V(ui::col::accent));
         if (ImGui::Checkbox("Скрывать, когда окно не активно", &g.s.padHideInactive)) markDirty();
+        ImGui::PopStyleColor(3);
+        ImGui::PopStyleVar();
         if (ImGui::IsItemHovered()) ImGui::SetTooltip("Скрывает визуализацию, пока окно Pad2System не находится на переднем плане.");
         if (slotCount() > 1) {
             ImGui::SameLine(0, S(20));
@@ -3552,7 +3558,20 @@ static void drawHeader() {
         ImGui::SameLine(0, gap);
     }
     ImGui::SetNextItemWidth(comboW);
-    if (ImGui::BeginCombo("##dev", ad ? ad->name.c_str() : "— геймпад не найден —")) {
+    const bool devicePopupOpen = ImGui::BeginCombo("##dev", ad ? ad->name.c_str() : "— геймпад не найден —");
+    const ImVec2 deviceMin = ImGui::GetItemRectMin();
+    const ImVec2 deviceMax = ImGui::GetItemRectMax();
+    // Единый контрастный шеврон поверх стандартной стрелки Combo.
+    {
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        const float cx = deviceMax.x - S(17);
+        const float cy = (deviceMin.y + deviceMax.y) * 0.5f;
+        const float r = S(3.5f);
+        const ImU32 arrowColor = V(ui::col::text);
+        dl->AddLine(ImVec2(cx - r, cy - r * 0.45f), ImVec2(cx, cy + r * 0.45f), arrowColor, S(1.7f));
+        dl->AddLine(ImVec2(cx, cy + r * 0.45f), ImVec2(cx + r, cy - r * 0.45f), arrowColor, S(1.7f));
+    }
+    if (devicePopupOpen) {
         for (auto& d : g.devs) {
             if (ImGui::Selectable(d.name.c_str(), d.id == g.slot[g.view].devId)) assignDevice(g.view, d.id);
         }
