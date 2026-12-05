@@ -2,8 +2,13 @@
 
 [Русский](README.md) · **English**
 
-<!-- TODO: Add a real screenshot after validating a release build. -->
-<!-- ![Pad2System main controller page](docs/images/gamepad-main.png) -->
+<p align="center">
+  <img src="docs/images/app-icon.png" alt="Pad2System icon" width="132">
+</p>
+
+<p align="center"><strong>Universal gamepad mapping for Windows</strong><br>Turn a compatible controller into a virtual Xbox 360 or DualShock 4.</p>
+
+<p align="center"><a href="https://github.com/reikidod/pad2system/releases/latest">Latest release</a> · <a href="https://github.com/reikidod/pad2system/issues">Support</a> · <a href="LICENSE">MIT License</a></p>
 
 **Pad2System** is a Windows gamepad emulator that maps a compatible physical controller to a virtual Xbox 360 or DualShock 4 device.
 
@@ -38,17 +43,15 @@ Confirmed by the current source code:
 
 ## Screenshots
 
-Screenshots will be added after the current build has been visually checked.
+<p align="center">
+  <img src="docs/images/gamepad-empty.png" alt="Pad2System gamepad page — no controller connected" width="48%">
+  <img src="docs/images/management-low-latency.png" alt="Management and polling-rate settings" width="48%">
+</p>
+<p align="center">
+  <img src="docs/images/system-components.png" alt="ViGEmBus and HidHide system components" width="80%">
+</p>
 
-<!-- TODO: Uncomment these image links after adding real screenshots. -->
-<!-- ![Main page with a connected controller](docs/images/gamepad-main.png) -->
-<!-- ![Empty state with no controller connected](docs/images/gamepad-empty.png) -->
-<!-- ![Button remapping](docs/images/button-remapping.png) -->
-<!-- ![Profile management](docs/images/profiles.png) -->
-<!-- ![Light bar settings](docs/images/lightbar.png) -->
-<!-- ![Touchpad settings](docs/images/touchpad.png) -->
-<!-- ![ViGEmBus and HidHide status](docs/images/system-components.png) -->
-<!-- ![Event log](docs/images/event-log.png) -->
+These are real application screenshots showing the empty controller state, input management settings and installed system components.
 
 ## Installation
 
