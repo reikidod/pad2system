@@ -2213,6 +2213,7 @@ struct UiState {
     float segAnim = 0.0f;
     float viewAnim = 0.0f;
     int remapBtn = -1;
+    int pendingMode = -1;
     bool autoPageDone = false;
     bool updateAutoCheckStarted = false;
     ImFont* fontTitle = nullptr;
@@ -2356,6 +2357,34 @@ static void triggerBar(const char* label, float v) {
 
 // ---------------------------------------------------------------- страницы
 
+static void refreshControllerList() {
+    SDL_GameControllerUpdate();
+    for (int i = 0; i < SDL_NumJoysticks(); ++i)
+        if (SDL_IsGameController(i)) addDevice(i);
+    assignSlots();
+}
+
+static void drawNoControllerCard(ImVec2 center, float width) {
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const float cardW = std::min(width, S(460));
+    const float cardH = S(178);
+    const ImVec2 a(center.x - cardW * 0.5f, center.y - cardH * 0.5f);
+    const ImVec2 b(center.x + cardW * 0.5f, center.y + cardH * 0.5f);
+    dl->AddRectFilled(a, b, ui::col::panel, S(12));
+    dl->AddRect(a, b, ui::col::line, S(12), 0, S(1));
+    ui::drawIcon(dl, 0, ImVec2(center.x, a.y + S(28)), S(24), ui::col::accent, S(2));
+    ui::textCentered(dl, ImVec2(center.x, a.y + S(58)), "Геймпад не подключён", S(19), ui::col::text);
+    ui::textCentered(dl, ImVec2(center.x, a.y + S(88)), "Подключите по USB или Bluetooth.", S(12.5f), ui::col::muted);
+    ui::textCentered(dl, ImVec2(center.x, a.y + S(108)), "Нажмите любую кнопку и проверьте драйверы.", S(12.5f), ui::col::muted);
+
+    const ImVec2 saved = ImGui::GetCursorScreenPos();
+    ImGui::SetCursorScreenPos(ImVec2(center.x - S(76), b.y - S(38)));
+    ImGui::PushID("refresh_controller_list");
+    if (ImGui::Button("Обновить список", ImVec2(S(152), S(30)))) refreshControllerList();
+    ImGui::PopID();
+    ImGui::SetCursorScreenPos(saved);
+}
+
 static void pageHome() {
     Dev* ad = activeDev();
     const bool ps = g.s.mode == 1;
@@ -2397,7 +2426,7 @@ static void pageHome() {
     // ---- как показывать геймпад
     {
         ImGui::AlignTextToFramePadding();
-        ImGui::TextColored(V(ui::col::muted), "Вид");
+        ImGui::TextColored(V(ui::col::muted), "Оверлей");
         static const char* names[3] = {"Схема", "Простой", "Выкл"};
         for (int i = 0; i < 3; ++i) {
             ImGui::SameLine();
@@ -2410,10 +2439,19 @@ static void pageHome() {
                 g.s.padView = i;
                 markDirty();
             }
+            if (ImGui::IsItemHovered()) {
+                const char* tips[] = {
+                    "Показывать схему геймпада с подсветкой нажатых кнопок.",
+                    "Показывать стики, триггеры и список активного ввода.",
+                    "Полностью скрыть визуализацию геймпада."
+                };
+                ImGui::SetTooltip("%s", tips[i]);
+            }
             if (act) ImGui::PopStyleColor(2);
         }
         ImGui::SameLine(0, S(20));
         if (ImGui::Checkbox("Скрывать, когда окно не активно", &g.s.padHideInactive)) markDirty();
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Скрывает визуализацию, пока окно Pad2System не находится на переднем плане.");
         if (slotCount() > 1) {
             ImGui::SameLine(0, S(20));
             ImGui::TextColored(V(ui::col::accent), "Геймпад %d из 2", g.view + 1);
@@ -2426,9 +2464,10 @@ static void pageHome() {
     if (g.s.padView == 1 && !inactiveHide) {
         // простой вид: без схемы — стики, триггеры и список нажатого
         if (!ad) {
-            ImGui::Dummy(ImVec2(1, S(30)));
-            ImGui::TextColored(V(ui::col::muted), "Подключите геймпад");
-            ImGui::Dummy(ImVec2(1, S(30)));
+            const ImVec2 origin = ImGui::GetCursorScreenPos();
+            const ImVec2 avail = ImGui::GetContentRegionAvail();
+            drawNoControllerCard(ImVec2(origin.x + avail.x * 0.5f, origin.y + S(112)), avail.x);
+            ImGui::Dummy(ImVec2(1, S(224)));
         } else {
             const float sz = S(130), gap = S(24);
             ImVec2 av0 = ImGui::GetContentRegionAvail();
@@ -2453,9 +2492,20 @@ static void pageHome() {
     if (g.s.padView == 0 && !inactiveHide) {
     ImVec2 av = ImGui::GetContentRegionAvail();
     float W = std::min(av.x, S(900));
-    W = std::min(W, std::max(S(420), (av.y - S(130)) / 0.60f));
+    W = std::min(W, std::max(S(280), (av.y - S(170)) / 0.60f));
     ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (av.x - W) * 0.5f);
+    const ImVec2 padOrigin = ImGui::GetCursorScreenPos();
+    in.interactive = ad != nullptr;
     ui::PadViewOut out = ui::drawGamepad("pad", U.pad, in, W);
+    if (!ad) {
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        const float padH = W * 0.60f;
+        dl->AddRectFilled(padOrigin, ImVec2(padOrigin.x + W, padOrigin.y + padH),
+                          IM_COL32(5, 8, 14, 176), S(10));
+        const ImVec2 afterPad = ImGui::GetCursorScreenPos();
+        drawNoControllerCard(ImVec2(padOrigin.x + W * 0.5f, padOrigin.y + padH * 0.5f), W);
+        ImGui::SetCursorScreenPos(afterPad);
+    }
 
     if (out.hovered >= 0 && out.hovered < kBtnCount + 8) {
         int b = out.hovered;
@@ -2513,17 +2563,40 @@ static void pageHome() {
         chip(t, g.s.map[b] != b ? ui::alpha(ui::col::warn, 0.9f) : ui::col::accent, IM_COL32(10, 16, 30, 255), any, rightEdge);
         any = true;
     }
-    if (showPad && !any) ImGui::TextColored(V(ui::alpha(ui::col::muted, 0.8f)), ad ? "ничего" : "—");
+    const bool analogActive = std::fabs(vs().st.lx) > 0.04f || std::fabs(vs().st.ly) > 0.04f ||
+                              std::fabs(vs().st.rx) > 0.04f || std::fabs(vs().st.ry) > 0.04f ||
+                              vs().st.lt > 0.03f || vs().st.rt > 0.03f;
+    if (showPad && ad && !any && !analogActive)
+        ImGui::TextColored(V(ui::col::muted), "Ничего не нажато");
+    if (showPad && ad) {
+        ImGui::Dummy(ImVec2(1, S(3)));
+        ImGui::TextColored(V(ui::col::muted), "Стики");
+        ImGui::SameLine(0, S(12));
+        ImGui::Text("Левый  X %+.2f  Y %+.2f", vs().st.lx, vs().st.ly);
+        ImGui::SameLine(0, S(16));
+        ImGui::Text("Правый  X %+.2f  Y %+.2f", vs().st.rx, vs().st.ry);
+        ImGui::TextColored(V(ui::col::muted), "Триггеры");
+        ImGui::SameLine(0, S(12));
+        ImGui::ProgressBar(vs().st.lt, ImVec2(S(100), S(9)), ps ? "L2" : "LT");
+        ImGui::SameLine(0, S(8));
+        ImGui::ProgressBar(vs().st.rt, ImVec2(S(100), S(9)), ps ? "R2" : "RT");
+    }
 
     ImGui::Dummy(ImVec2(1, S(4)));
     if (vs().paused)
         ImGui::TextColored(V(ui::col::warn), "Геймпад отключён (пауза). Включить снова: %s",
                            hkName(g.s.hkPauseMods, g.s.hkPauseVk).c_str());
+    ImGui::BeginDisabled(!ad);
     if (ImGui::Button("Проверить вибрацию") && ad) SDL_GameControllerRumble(ad->gc, 0xFFFF, 0xFFFF, 400);
+    ImGui::EndDisabled();
+    if (!ad && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+        ImGui::SetTooltip("Сначала подключите геймпад");
     ImGui::SameLine();
-    ImGui::BeginDisabled(!vs().emu.running);
+    ImGui::BeginDisabled(!ad || !vs().emu.running);
     if (ImGui::Button(vs().paused ? "Включить геймпад" : "Отключить геймпад")) setPaused(g.view, !vs().paused);
     ImGui::EndDisabled();
+    if (!ad && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+        ImGui::SetTooltip("Сначала подключите геймпад");
     ImGui::SameLine();
     if (g.s.padView == 0) ImGui::TextColored(V(ui::col::muted), "Оранжевая точка на схеме — кнопка переназначена.");
 }
@@ -3441,10 +3514,34 @@ static void drawHeader() {
     }
     ImGui::SameLine(0, gap);
     int mode = g.s.mode;
-    if (ui::segmented("mode", "Xbox 360", "DualShock 4", mode, U.segAnim, g.scale)) {
-        g.s.mode = mode;
-        markDirty();
-        if (emuRunning()) { stopEmu(); startEmu(); }
+    if (ui::segmented("mode", "Xbox 360", "DualShock 4", mode, U.segAnim, g.scale,
+                      "Xbox 360 — максимальная совместимость с XInput. DualShock 4 — виртуальный контроллер PlayStation с поддержкой его раскладки и функций.")) {
+        if (emuRunning()) {
+            U.pendingMode = mode;
+            ImGui::OpenPopup("confirm_mode_restart");
+        } else {
+            g.s.mode = mode;
+            markDirty();
+        }
+    }
+    if (ImGui::BeginPopupModal("confirm_mode_restart", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::TextUnformatted("Эмуляция будет перезапущена.");
+        ImGui::TextColored(V(ui::col::muted), "Виртуальный контроллер будет пересоздан в выбранном режиме.");
+        ImGui::Dummy(ImVec2(1, S(6)));
+        if (ImGui::Button("Перезапустить", ImVec2(S(132), S(34)))) {
+            g.s.mode = U.pendingMode;
+            markDirty();
+            stopEmu();
+            startEmu();
+            U.pendingMode = -1;
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Отмена", ImVec2(S(100), S(34)))) {
+            U.pendingMode = -1;
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
     }
 
     ImGui::SetCursorPos(ImVec2(start.x, titleBottom));

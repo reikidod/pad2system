@@ -394,10 +394,7 @@ inline PadViewOut drawGamepad(const char* id, PadViewState& st, const PadViewIn&
 
     // ---- подпись под геймпадом
     ImVec2 cap = P(0.5f, 0.90f);
-    if (!in.connected) {
-        textCentered(dl, ImVec2(cap.x, cap.y - 10 * sc), "Геймпад не подключён", 17.0f * sc, col::warn);
-        textCentered(dl, ImVec2(cap.x, cap.y + 12 * sc), "Подключите его — он появится автоматически", 12.5f * sc, col::muted);
-    } else if (in.caption && *in.caption) {
+    if (in.connected && in.caption && *in.caption) {
         textCentered(dl, cap, in.caption, 14.0f * sc, col::muted);
     }
 
@@ -597,7 +594,8 @@ inline float segmentedWidth(const char* a, const char* b, float scale) {
     return f->CalcTextSizeA(fs, FLT_MAX, 0, a).x + f->CalcTextSizeA(fs, FLT_MAX, 0, b).x + 4.0f * 18.0f * scale;
 }
 
-inline bool segmented(const char* id, const char* a, const char* b, int& v, float& anim, float scale) {
+inline bool segmented(const char* id, const char* a, const char* b, int& v, float& anim, float scale,
+                       const char* tooltip = nullptr) {
     ImDrawList* dl = ImGui::GetWindowDrawList();
     ImFont* f = ImGui::GetFont();
     float fs = ImGui::GetFontSize();
@@ -615,6 +613,7 @@ inline bool segmented(const char* id, const char* a, const char* b, int& v, floa
     ImGui::InvisibleButton("b", ImVec2(wb, h));
     if (ImGui::IsItemClicked() && v != 1) { v = 1; changed = true; }
     bool hb = ImGui::IsItemHovered();
+    if (tooltip && (ha || hb)) ImGui::SetTooltip("%s", tooltip);
     ImGui::PopID();
     ImGui::SetCursorScreenPos(p);
     ImGui::Dummy(ImVec2(wa + wb, h));
