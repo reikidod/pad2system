@@ -554,7 +554,7 @@ inline int navSidebar(const char* id, const NavItem* items, int n, int selected,
                               col::accent, 2.0f * scale);
         }
         if (focused)
-            dl->AddRect(ImVec2(a.x + S(1), a.y + S(1)), ImVec2(b.x - S(1), b.y - S(1)),
+            dl->AddRect(ImVec2(a.x + scale, a.y + scale), ImVec2(b.x - scale, b.y - scale),
                         alpha(col::accent, 0.9f), 7.0f * scale, 0, 1.2f * scale);
 
         const float t = std::max(hvv * 0.8f, sl);
