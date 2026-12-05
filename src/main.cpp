@@ -773,7 +773,7 @@ static bool isVigemControllerPath(const char* path, bool& resolved) {
         SP_DEVINFO_DATA ancestor{};
         ancestor.cbSize = sizeof(ancestor);
         if (SetupDiOpenDeviceInfoW(devices, instanceId, nullptr, 0, &ancestor)) {
-            BYTE hardwareIds[4096]{};
+            alignas(wchar_t) BYTE hardwareIds[4096]{};
             DWORD propertyType = 0;
             if (SetupDiGetDeviceRegistryPropertyW(devices, &ancestor, SPDRP_HARDWAREID,
                     &propertyType, hardwareIds, sizeof(hardwareIds), nullptr) && propertyType == REG_MULTI_SZ) {
