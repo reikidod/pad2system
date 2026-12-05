@@ -6,8 +6,6 @@ if(NOT PAD2SYSTEM_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+$")
 endif()
 
 project(Pad2System VERSION ${PAD2SYSTEM_VERSION} LANGUAGES C CXX RC)
-configure_file(src/pad2steam.rc "${CMAKE_CURRENT_BINARY_DIR}/pad2steam.rc" @ONLY)
-configure_file(src/app_icon.ico "${CMAKE_CURRENT_BINARY_DIR}/app_icon.ico" COPYONLY)
 
 if(NOT WIN32 OR NOT MSVC)
     message(FATAL_ERROR "Pad2System currently supports Windows x64 with the MSVC toolchain only.")
@@ -16,6 +14,21 @@ endif()
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(FATAL_ERROR "Only 64-bit Windows builds are supported.")
 endif()
+
+# Generate the branded multi-size Windows icon during configure so the same
+# source artwork is used by local builds and GitHub Actions.
+find_program(PAD2SYSTEM_POWERSHELL NAMES pwsh powershell REQUIRED)
+execute_process(
+    COMMAND "${PAD2SYSTEM_POWERSHELL}" -NoProfile -ExecutionPolicy Bypass
+            -File "${CMAKE_CURRENT_SOURCE_DIR}/tools/Generate-AppIcon.ps1"
+            -OutputPath "${CMAKE_CURRENT_BINARY_DIR}/app_icon.ico"
+    RESULT_VARIABLE PAD2SYSTEM_ICON_RESULT
+)
+if(NOT PAD2SYSTEM_ICON_RESULT EQUAL 0)
+    message(FATAL_ERROR "Failed to generate Pad2System application icon.")
+endif()
+
+configure_file(src/pad2steam.rc "${CMAKE_CURRENT_BINARY_DIR}/pad2steam.rc" @ONLY)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
