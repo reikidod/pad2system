@@ -4,15 +4,27 @@ All notable changes are documented here. The project follows [Keep a Changelog](
 
 ## [Unreleased]
 
+## [0.1.45] - 2026-12-05
+
 ### Added
 - Bilingual Russian and English project documentation, community guidelines, security policy and issue/PR templates.
 - MIT project license and screenshot collection guide.
 - Inno Setup installer definition and repository Social Preview SVG template.
 - A single VERSION file used by CMake and the Windows version resource.
+- Hand-crafted Windows application icon embedded as a native executable resource.
 
 ### Changed
-- CI now runs Windows x64 compilation and cppcheck; tag pushes are the only release trigger.
-- Release packaging is designed to publish Setup.exe, a versioned portable ZIP, a compatibility ZIP for the in-app updater and SHA-256 checksums.
+- Start only controller slots that have an assigned physical device, allowing the second slot to operate independently when the first is empty.
+- Validate that at least one physical controller is assigned before starting emulation.
+- Refined sidebar sizing, navigation spacing, group headings and footer alignment.
+- Enabled keyboard navigation and improved focus styling.
+- Improved controller-page layout and empty-state placement.
+- CI runs Windows x64 compilation and cppcheck; tag pushes are the only release trigger.
+- Release packaging publishes Setup.exe, a versioned portable ZIP, a compatibility ZIP for the in-app updater and SHA-256 checksums.
+
+### Fixed
+- Prevented attempts to create a virtual controller for an empty player slot.
+- Added a native Windows resource ID for the application icon to keep resource compilation consistent.
 
 ## [0.1.44] - 2026-12-05
 
