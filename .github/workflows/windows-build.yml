@@ -44,7 +44,7 @@ jobs:
         shell: pwsh
         run: |
           choco install cppcheck innosetup --yes --no-progress
-          $cppcheck = Get-ChildItem "$env:ProgramFiles\\Cppcheck" -Filter cppcheck.exe -Recurse | Select-Object -First 1
+          $cppcheck = Get-ChildItem (Join-Path $env:ProgramFiles "Cppcheck") -Filter cppcheck.exe -Recurse | Select-Object -First 1
           if (-not $cppcheck) { throw "cppcheck.exe was not found after installation." }
           "CPPCHECK_EXE=$($cppcheck.FullName)" >> $env:GITHUB_ENV
 
