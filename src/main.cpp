@@ -724,7 +724,7 @@ static std::wstring utf8PathToWide(const char* value) {
     if (!value || !*value) return {};
     int length = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, value, -1, nullptr, 0);
     if (length <= 1) return {};
-    std::wstring result((size_t)length, L'\\0');
+    std::wstring result((size_t)length, L'\0');
     if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, value, -1, result.data(), length)) return {};
     result.pop_back();
     return result;
