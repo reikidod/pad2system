@@ -1,21 +1,16 @@
-# Скриншоты Pad2System
+# Pad2System screenshots
 
-Скриншоты пока отсутствуют. Добавляйте только реальные снимки актуальной Windows-сборки; не используйте нарисованные макеты.
+The repository includes `screenshots-overview.webp`, a montage made from three real captures of the Windows application:
 
-| Имя файла | Что должно быть показано |
-|---|---|
-| gamepad-main.png | Страница «Геймпад» с подключённым контроллером, стиками и подсвеченными кнопками |
-| gamepad-empty.png | Страница «Геймпад» без контроллера, карточка пустого состояния и приглушённая схема |
-| button-remapping.png | Страница переназначения с несколькими изменёнными назначениями |
-| profiles.png | Страница «Профили» с сохранённым профилем и доступными действиями |
-| lightbar.png | Страница «Световая панель» с выбранным режимом и цветом |
-| touchpad.png | Страница «Тачпад» с настройками и живым просмотром касаний |
-| system-components.png | Страница «Система» с состоянием ViGEmBus и HidHide |
-| event-log.png | Страница «Журнал» с диагностическими сообщениями |
+- Main gamepad page with no controller connected.
+- Management page showing controller disconnect hotkey and polling-rate settings.
+- System page showing ViGEmBus and HidHide component status.
 
-## Требования
+The screenshots are stored as WebP to keep the repository lightweight. The montage is used by both language versions of the README.
 
-- Захватывайте реальное приложение, а не макет.
-- Не показывайте имена пользователя, личные пути, серийные номера и другие персональные данные.
-- Проверяйте читаемость текста и отсутствие обрезанных элементов.
-- После добавления снимка раскомментируйте соответствующую строку в README.md и README.en.md.
+## Capture guidelines
+
+- Capture the real current Windows application, not mockups.
+- Hide usernames, personal paths, serial numbers and other private information.
+- Check that labels are readable and controls are not clipped.
+- Replace the montage only with screenshots from a tested application build.
