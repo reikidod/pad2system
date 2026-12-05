@@ -101,7 +101,11 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: Pad2System-build-${{ github.sha }}
-          path: build/release/*
+          path: |
+            build/release/Pad2System-${{ env.PAD2SYSTEM_VERSION }}-Setup.exe
+            build/release/Pad2System-${{ env.PAD2SYSTEM_VERSION }}-portable.zip
+            build/release/Pad2System-win-x64.zip
+            build/release/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 7
 
