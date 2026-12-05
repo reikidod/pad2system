@@ -125,6 +125,7 @@ target_link_libraries(Pad2System PRIVATE
     urlmon
     winmm
     setupapi
+    cfgmgr32
     ole32
     advapi32
     user32
