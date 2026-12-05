@@ -67,10 +67,9 @@ cppcheck --enable=warning --error-exitcode=1 --inline-suppr --suppress=missingIn
 
 ## GitHub Actions
 
-- Push в `main` и Pull Request в `main` запускают Windows x64 build и cppcheck.
-- Успешный push в `main` публикует релиз для версии из `VERSION`: workflow создаёт tag `vX.Y.Z`, Setup.exe, portable ZIP, compatibility ZIP и SHA-256.
-- Push существующего тега `vX.Y.Z` запускает проверку соответствия тега файлу `VERSION` и сборку релизных файлов.
-- `workflow_dispatch` запускает только проверочную сборку, не публикуя релиз.
+- Push в `main` и Pull Request в `main` запускают Windows x64 build, cppcheck и проверку состава пакетов; релиз не публикуется.
+- Публикация запускается только при push тега `vX.Y.Z`. Тег создаётся и отправляется сопровождающим вручную после подтверждения выпуска; workflow проверяет соответствие тегу файла `VERSION` и публикует Setup.exe, portable ZIP, compatibility ZIP и SHA-256.
+- `workflow_dispatch` запускает только проверочную сборку и не публикует релиз.
 
 ## Runtime-проверка
 
