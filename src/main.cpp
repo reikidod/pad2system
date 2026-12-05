@@ -31,6 +31,7 @@
 #include <cstdio>
 #include <cstring>
 #include <cwctype>
+#include <cwchar>
 #include <deque>
 #include <filesystem>
 #include <fstream>
