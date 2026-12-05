@@ -3567,7 +3567,7 @@ static void drawHeader() {
         const float cx = deviceMax.x - S(17);
         const float cy = (deviceMin.y + deviceMax.y) * 0.5f;
         const float r = S(3.5f);
-        const ImU32 arrowColor = V(ui::col::text);
+        const ImU32 arrowColor = ui::col::text;
         dl->AddLine(ImVec2(cx - r, cy - r * 0.45f), ImVec2(cx, cy + r * 0.45f), arrowColor, S(1.7f));
         dl->AddLine(ImVec2(cx, cy + r * 0.45f), ImVec2(cx + r, cy - r * 0.45f), arrowColor, S(1.7f));
     }
