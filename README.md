@@ -2,8 +2,13 @@
 
 [English](README.en.md) · **Русский**
 
-<!-- TODO: добавить реальный скриншот после проверки релизной сборки. -->
-<!-- ![Pad2System — страница «Геймпад»](docs/images/gamepad-main.png) -->
+<p align="center">
+  <img src="docs/images/app-icon.png" alt="Pad2System icon" width="132">
+</p>
+
+<p align="center"><strong>Универсальный контроллер для Windows</strong><br>Преобразуйте совместимый геймпад в виртуальный Xbox 360 или DualShock 4.</p>
+
+<p align="center"><a href="https://github.com/reikidod/pad2system/releases/latest">Последний релиз</a> · <a href="https://github.com/reikidod/pad2system/issues">Поддержка</a> · <a href="LICENSE">MIT License</a></p>
 
 **Pad2System** — эмулятор геймпада для Windows: преобразует ввод совместимого контроллера в виртуальный Xbox 360 или DualShock 4.
 
@@ -38,17 +43,15 @@ Pad2System — небольшое Windows-приложение для созда
 
 ## Скриншоты
 
-Скриншоты скоро появятся.
+<p align="center">
+  <img src="docs/images/gamepad-empty.png" alt="Главная страница Pad2System — геймпад не подключён" width="48%">
+  <img src="docs/images/management-low-latency.png" alt="Настройки управления и частоты опроса" width="48%">
+</p>
+<p align="center">
+  <img src="docs/images/system-components.png" alt="Страница системных компонентов ViGEmBus и HidHide" width="80%">
+</p>
 
-<!-- TODO: после добавления реальных снимков раскомментировать ссылки. -->
-<!-- ![Страница «Геймпад» с подключённым контроллером](docs/images/gamepad-main.png) -->
-<!-- ![Пустое состояние без контроллера](docs/images/gamepad-empty.png) -->
-<!-- ![Переназначение кнопок](docs/images/button-remapping.png) -->
-<!-- ![Управление профилями](docs/images/profiles.png) -->
-<!-- ![Световая панель](docs/images/lightbar.png) -->
-<!-- ![Настройки тачпада](docs/images/touchpad.png) -->
-<!-- ![Состояние ViGEmBus и HidHide](docs/images/system-components.png) -->
-<!-- ![Журнал событий](docs/images/event-log.png) -->
+Снимки показывают реальный интерфейс приложения: пустое состояние контроллера, настройки управления и состояние системных компонентов.
 
 ## Установка
 
