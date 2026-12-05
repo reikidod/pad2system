@@ -41,7 +41,11 @@ Confirmed by the current source code:
 
 ## Screenshots
 
-The application screenshots will be added as repository image files under `docs/images/`. This section will only link to files that are actually present in the repository.
+<p align="center">
+  <img src="docs/images/screenshots-overview.webp" alt="Pad2System: gamepad page, management settings and system components" width="100%">
+</p>
+
+The montage contains three real application screens: the controller page, management and polling-rate settings, and ViGEmBus/HidHide status.
 
 ## Installation
 
