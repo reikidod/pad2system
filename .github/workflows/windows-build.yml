@@ -42,7 +42,11 @@ jobs:
 
       - name: Install cppcheck and Inno Setup
         shell: pwsh
-        run: choco install cppcheck innosetup --yes --no-progress
+        run: |
+          choco install cppcheck innosetup --yes --no-progress
+          $cppcheck = Get-ChildItem "$env:ProgramFiles\\Cppcheck" -Filter cppcheck.exe -Recurse | Select-Object -First 1
+          if (-not $cppcheck) { throw "cppcheck.exe was not found after installation." }
+          "CPPCHECK_EXE=$($cppcheck.FullName)" >> $env:GITHUB_ENV
 
       - name: Configure CMake
         run: cmake -S . -B build -A x64
@@ -53,8 +57,8 @@ jobs:
       - name: Static analysis
         shell: pwsh
         run: |
-          cppcheck --version
-          cppcheck --enable=warning --error-exitcode=1 --inline-suppr --suppress=missingIncludeSystem --suppress=missingInclude --std=c++17 -I src src/main.cpp src/ui_widgets.h
+          & $env:CPPCHECK_EXE --version
+          & $env:CPPCHECK_EXE --enable=warning --error-exitcode=1 --inline-suppr --suppress=missingIncludeSystem --suppress=missingInclude --std=c++17 -I src src/main.cpp src/ui_widgets.h
 
       - name: Run tests when a test suite exists
         shell: pwsh

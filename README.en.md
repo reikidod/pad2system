@@ -133,7 +133,7 @@ cmake --build build --config Release --parallel
 
 Executable: build/out/Pad2System.exe. Version comes from the root VERSION file.
 
-Build Setup.exe with Inno Setup 6+:
+Build Setup.exe with [Inno Setup](https://jrsoftware.org/inno-setup/downloads) 6+:
 
 ```powershell
 $version = (Get-Content VERSION -Raw).Trim()

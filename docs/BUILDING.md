@@ -30,7 +30,7 @@ cmake --build build --config Release --parallel
 
 ## Сборка Setup.exe
 
-Установите Inno Setup 6 или новее:
+Установите [Inno Setup](https://jrsoftware.org/inno-setup/downloads) 6 или новее:
 
 ```powershell
 $version = (Get-Content VERSION -Raw).Trim()
