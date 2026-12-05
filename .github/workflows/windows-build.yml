@@ -125,8 +125,10 @@ jobs:
         run: |
           $version = $env:GITHUB_REF_NAME.Substring(1)
           $lines = Get-Content CHANGELOG.md
-          $header = "## [$version]"
-          $start = [Array]::IndexOf($lines, $header)
+          $start = -1
+          for ($i = 0; $i -lt $lines.Count; $i++) {
+            if ($lines[$i].StartsWith("## [$version]")) { $start = $i; break }
+          }
           if ($start -lt 0) { throw "CHANGELOG.md has no section for $version" }
           $end = $start + 1
           while ($end -lt $lines.Count -and -not $lines[$end].StartsWith("## ")) { $end++ }

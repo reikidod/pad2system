@@ -4,7 +4,15 @@ All notable changes are documented here. The project follows [Keep a Changelog](
 
 ## [Unreleased]
 
-- No unreleased changes recorded yet.
+### Added
+- Bilingual Russian and English project documentation, community guidelines, security policy and issue/PR templates.
+- MIT project license and screenshot collection guide.
+- Inno Setup installer definition and repository Social Preview SVG template.
+- A single VERSION file used by CMake and the Windows version resource.
+
+### Changed
+- CI now runs Windows x64 compilation and cppcheck; tag pushes are the only release trigger.
+- Release packaging is designed to publish Setup.exe, a versioned portable ZIP, a compatibility ZIP for the in-app updater and SHA-256 checksums.
 
 ## [0.1.44] - 2026-12-05
 
@@ -46,9 +54,13 @@ All notable changes are documented here. The project follows [Keep a Changelog](
 ### Added
 - Added versioned stable GitHub Releases for the in-app updater.
 
-## Earlier development
+## Earlier development (before the available stable tag history)
 
-The initial source import and reliability work are recorded in repository history and the historical notes in [docs/PORTABLE_PLAN.md](docs/PORTABLE_PLAN.md) and [docs/RELIABILITY_CHANGELOG.md](docs/RELIABILITY_CHANGELOG.md). The repository also contains the historical preview-18 tag; it is not a stable semantic-version release.
+- Reliability fixes cover duplicate SDL controller handles, installer/uninstaller wait failures, HidHide cleanup and recovery after virtual-device startup failures.
+- Two-controller handling was improved so each player slot can start and reconnect independently; rumble and light-bar feedback are kept with the corresponding virtual controller.
+- A battery-state indicator was added with qualitative states (empty, low, medium, full, wired or unavailable). SDL2 does not provide a universal exact battery percentage.
+- The Windows x64 CMake build, pinned SDL2 / Dear ImGui / ViGEmClient revisions, portable ZIP workflow and in-app GitHub Releases updater were introduced.
+- Historical notes remain in [docs/PORTABLE_PLAN.md](docs/PORTABLE_PLAN.md) and [docs/RELIABILITY_CHANGELOG.md](docs/RELIABILITY_CHANGELOG.md). The repository also contains the preview-18 tag; it is not a stable semantic-version release.
 
 ## Release notes
 

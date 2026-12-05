@@ -35,9 +35,14 @@ compile_commands.json
 *.7z
 *.msi
 *.log
+*.tmp
+*.bak
+*.dmp
+.env
+.env.*
 
 # Local app data, profiles and driver installers
-settings.ini
+*.ini
 hidden.txt
 profiles/
 logs/

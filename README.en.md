@@ -1,6 +1,6 @@
 # Pad2System
 
-**Русский** · [English](README.en.md)
+[Русский](README.md) · **English**
 
 <!-- TODO: Add a real screenshot after validating a release build. -->
 <!-- ![Pad2System main controller page](docs/images/gamepad-main.png) -->
