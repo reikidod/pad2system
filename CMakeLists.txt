@@ -1,10 +1,12 @@
 cmake_minimum_required(VERSION 3.24)
 
-if(NOT DEFINED PAD2SYSTEM_VERSION_OVERRIDE OR PAD2SYSTEM_VERSION_OVERRIDE STREQUAL "")
-    set(PAD2SYSTEM_VERSION_OVERRIDE "0.1.0")
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" PAD2SYSTEM_VERSION LIMIT_COUNT 1)
+if(NOT PAD2SYSTEM_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+$")
+    message(FATAL_ERROR "VERSION must contain MAJOR.MINOR.PATCH.")
 endif()
 
-project(Pad2System VERSION ${PAD2SYSTEM_VERSION_OVERRIDE} LANGUAGES C CXX RC)
+project(Pad2System VERSION ${PAD2SYSTEM_VERSION} LANGUAGES C CXX RC)
+configure_file(src/pad2steam.rc "${CMAKE_CURRENT_BINARY_DIR}/pad2steam.rc" @ONLY)
 
 if(NOT WIN32 OR NOT MSVC)
     message(FATAL_ERROR "Pad2System currently supports Windows x64 with the MSVC toolchain only.")
@@ -87,7 +89,7 @@ target_link_libraries(vigemclient PUBLIC setupapi)
 
 add_executable(Pad2System WIN32
     src/main.cpp
-    src/pad2steam.rc
+    ${CMAKE_CURRENT_BINARY_DIR}/pad2steam.rc
 )
 
 target_compile_definitions(Pad2System PRIVATE SDL_MAIN_HANDLED PAD2SYSTEM_VERSION="${PROJECT_VERSION}")

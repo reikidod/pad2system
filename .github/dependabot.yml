@@ -1,0 +1,16 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    labels:
+      - dependencies
+      - ci
+    commit-message:
+      prefix: "ci"
+
+# CMake FetchContent dependencies are pinned by GIT_TAG in CMakeLists.txt.
+# Dependabot does not update arbitrary FetchContent declarations. Review SDL2,
+# Dear ImGui and ViGEmClient upstream tags manually until they use a supported
+# dependency manifest.
