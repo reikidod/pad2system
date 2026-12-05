@@ -522,13 +522,12 @@ inline int navSidebar(const char* id, const NavItem* items, int n, int selected,
 
         if (newGroup) {
             ImGui::Dummy(ImVec2(1.0f, lastGroup ? 7.0f * scale : 3.0f * scale));
-            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + 8.0f * scale);
-            ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0.0f, 0.0f));
-            ImGui::PushFont(ImGui::GetFont());
-            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(col::muted), "%s", items[i].group);
-            ImGui::PopFont();
-            ImGui::PopStyleVar();
-            ImGui::Dummy(ImVec2(1.0f, 3.0f * scale));
+            const float groupFontSize = ImGui::GetFontSize() * 0.76f;
+            const ImVec2 groupPos = ImGui::GetCursorScreenPos();
+            dl->AddText(ImGui::GetFont(), groupFontSize,
+                        ImVec2(groupPos.x + 8.0f * scale, groupPos.y),
+                        col::muted, items[i].group);
+            ImGui::Dummy(ImVec2(1.0f, groupFontSize + 3.0f * scale));
             lastGroup = items[i].group;
         }
 
