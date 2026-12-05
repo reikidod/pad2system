@@ -119,7 +119,21 @@ jobs:
               if (($entries -join "|") -ne ($expected -join "|")) {
                 throw "Unexpected contents in $archive. Expected: $($expected -join ', '); found: $($entries -join ', ')"
               }
-              if ($entries | Where-Object { $_ -match '\\.lib$|\\.pdb$|\\.obj$|\\.ilk
+              if ($entries | Where-Object { $_ -match '\.(lib|pdb|obj|ilk)$' }) {
+                throw "Development-only files found in $archive"
+              }
+            } finally {
+              $zip.Dispose()
+            }
+          }
+
+          $portableHash = (Get-FileHash $portable -Algorithm SHA256).Hash
+          $compatHash = (Get-FileHash $compat -Algorithm SHA256).Hash
+          if ($portableHash -ne $compatHash) {
+            throw "Updater compatibility archive differs from the versioned portable ZIP."
+          }
+          Write-Host "Release package contents and updater compatibility alias validated."
+
       - name: Upload build packages
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
