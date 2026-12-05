@@ -7,6 +7,7 @@ endif()
 
 project(Pad2System VERSION ${PAD2SYSTEM_VERSION} LANGUAGES C CXX RC)
 configure_file(src/pad2steam.rc "${CMAKE_CURRENT_BINARY_DIR}/pad2steam.rc" @ONLY)
+configure_file(src/app_icon.ico "${CMAKE_CURRENT_BINARY_DIR}/app_icon.ico" COPYONLY)
 
 if(NOT WIN32 OR NOT MSVC)
     message(FATAL_ERROR "Pad2System currently supports Windows x64 with the MSVC toolchain only.")
