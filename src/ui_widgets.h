@@ -460,22 +460,20 @@ inline void drawIcon(ImDrawList* dl, int icon, ImVec2 c, float s, ImU32 color, f
             }
             break;
         }
-        case 9: {  // обновление: круговой цикл со стрелкой
-            const float radius = s * 0.43f;
-            const float start = -2.35f;
-            const float finish = 3.75f;
-            dl->PathArcTo(c, radius, start, finish, 32);
-            dl->PathStroke(color, false, th * 1.25f);
-            const ImVec2 tip(c.x + std::cos(start) * radius, c.y + std::sin(start) * radius);
-            const float angle = start + 1.15f;
-            const ImVec2 back(c.x + std::cos(angle) * radius, c.y + std::sin(angle) * radius);
-            const ImVec2 tangent(-std::sin(start), std::cos(start));
-            const ImVec2 normal(std::cos(start), std::sin(start));
-            const ImVec2 p1(tip.x - tangent.x * s * 0.16f + normal.x * s * 0.10f,
-                            tip.y - tangent.y * s * 0.16f + normal.y * s * 0.10f);
-            const ImVec2 p2(tip.x - tangent.x * s * 0.16f - normal.x * s * 0.10f,
-                            tip.y - tangent.y * s * 0.16f - normal.y * s * 0.10f);
-            dl->AddTriangleFilled(tip, p1, p2, color);
+        case 9: {  // обновление: круг со стрелками обновления
+            const float radius = s * 0.39f;
+            dl->AddCircle(c, radius, color, 32, th * 1.2f);
+            auto arrowHead = [&](float angle) {
+                const ImVec2 tip(c.x + std::cos(angle) * radius, c.y + std::sin(angle) * radius);
+                const ImVec2 tangent(-std::sin(angle), std::cos(angle));
+                const ImVec2 normal(std::cos(angle), std::sin(angle));
+                const ImVec2 back(tip.x - tangent.x * s * 0.17f);
+                const ImVec2 p1(back.x + normal.x * s * 0.12f, back.y + normal.y * s * 0.12f);
+                const ImVec2 p2(back.x - normal.x * s * 0.12f, back.y - normal.y * s * 0.12f);
+                dl->AddTriangleFilled(tip, p1, p2, color);
+            };
+            arrowHead(-0.75f);
+            arrowHead(2.40f);
             break;
         }
         case 8: {  // клавиатура
@@ -512,7 +510,8 @@ struct NavAnim {
 };
 
 // возвращает индекс нажатого пункта или -1
-inline int navSidebar(const char* id, const NavItem* items, int n, int selected, NavAnim& an, float scale) {
+inline int navSidebar(const char* id, const NavItem* items, int n, int selected, NavAnim& an, float scale,
+                      ImFont* smallFont = nullptr) {
     int clicked = -1;
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const float dt = ImGui::GetIO().DeltaTime;
@@ -529,9 +528,10 @@ inline int navSidebar(const char* id, const NavItem* items, int n, int selected,
 
         if (newGroup) {
             ImGui::Dummy(ImVec2(1.0f, lastGroup ? 7.0f * scale : 3.0f * scale));
-            const float groupFontSize = 12.5f * scale;
+            ImFont* groupFont = smallFont ? smallFont : ImGui::GetFont();
+            const float groupFontSize = smallFont ? smallFont->FontSize : 12.5f * scale;
             const ImVec2 groupPos = ImGui::GetCursorScreenPos();
-            dl->AddText(ImGui::GetFont(), groupFontSize,
+            dl->AddText(groupFont, groupFontSize,
                         ImVec2(groupPos.x + 15.0f * scale, groupPos.y),
                         col::muted, items[i].group);
             ImGui::Dummy(ImVec2(1.0f, groupFontSize + 3.0f * scale));
@@ -542,7 +542,8 @@ inline int navSidebar(const char* id, const NavItem* items, int n, int selected,
         ImGui::PushID(i);
         ImGui::InvisibleButton("item", ImVec2(w, h));
         const bool hv = ImGui::IsItemHovered();
-        const bool focused = ImGui::GetIO().NavActive && ImGui::IsItemFocused();
+        const ImGuiIO& io = ImGui::GetIO();
+        const bool focused = io.NavActive && io.NavVisible && ImGui::IsItemFocused();
         if (ImGui::IsItemClicked()) clicked = i;
         ImGui::PopID();
 
