@@ -4,6 +4,16 @@ All notable changes are documented here. The project follows [Keep a Changelog](
 
 ## [Unreleased]
 
+## [0.1.49] - 2026-12-06
+
+### Changed
+- Refine the shared interface shell, controller selector, sidebar navigation, typography and checkbox styling.
+- Rename the controller visualization setting to «Отображение геймпада».
+
+### Fixed
+- Correct the controller selector's custom chevron color conversion so the Windows x64 build compiles.
+
+
 ## [0.1.48] - 2026-12-05
 
 ### Fixed

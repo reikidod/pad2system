@@ -3686,7 +3686,7 @@ static void drawHeader() {
         const ImVec2 arrowMin(deviceMax.x - S(34), deviceMin.y + S(2));
         const ImVec2 arrowMax(deviceMax.x - S(2), deviceMax.y - S(2));
         dl->AddRectFilled(arrowMin, arrowMax,
-                          V(deviceHovered ? ui::col::panelHi : ui::col::part), S(4.0f));
+                          ImGui::GetColorU32(V(deviceHovered ? ui::col::panelHi : ui::col::part)), S(4.0f));
         const float cx = deviceMax.x - S(17);
         const float cy = (deviceMin.y + deviceMax.y) * 0.5f;
         const float r = S(3.5f);
