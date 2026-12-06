@@ -2313,6 +2313,7 @@ struct UiState {
     bool autoPageDone = false;
     bool updateAutoCheckStarted = false;
     ImFont* fontTitle = nullptr;
+    ImFont* fontSmall = nullptr;
 };
 static UiState U;
 
@@ -2353,6 +2354,7 @@ static void applyTheme(float scale) {
     c[ImGuiCol_SliderGrab] = V(ui::col::accent);
     c[ImGuiCol_SliderGrabActive] = V(ui::mix(ui::col::accent, IM_COL32(255, 255, 255, 255), 0.3f));
     c[ImGuiCol_CheckMark] = V(ui::col::accent);
+    c[ImGuiCol_NavHighlight] = V(ui::alpha(ui::col::accent, 0.88f));
     c[ImGuiCol_Separator] = V(ui::col::line);
     c[ImGuiCol_ScrollbarBg] = ImVec4(0, 0, 0, 0);
     c[ImGuiCol_ScrollbarGrab] = V(ui::col::line);
@@ -2371,10 +2373,10 @@ static void applyTheme(float scale) {
     st.ScrollbarRounding = 8.0f;
     st.WindowBorderSize = 0.0f;
     st.PopupBorderSize = 1.0f;
-    st.FrameBorderSize = 0.0f;
+    st.FrameBorderSize = 1.0f;
     st.FramePadding = ImVec2(12, 7);
     st.ItemSpacing = ImVec2(12, 10);
-    st.ScrollbarSize = 12.0f;
+    st.ScrollbarSize = 9.0f;
     st.ScaleAllSizes(scale);
 }
 
@@ -3549,7 +3551,8 @@ static void drawBrand() {
     ui::drawIcon(dl, 0, ImVec2((a.x + b.x) * 0.5f, (a.y + b.y) * 0.5f), S(21), IM_COL32(10, 20, 40, 255), S(2.0f));
     ImFont* tf = U.fontTitle ? U.fontTitle : ImGui::GetFont();
     dl->AddText(tf, S(22), ImVec2(a.x + S(54), a.y - S(2)), ui::col::text, "Pad2System");
-    dl->AddText(ImGui::GetFont(), S(11.5f), ImVec2(a.x + S(54), a.y + S(25)), ui::col::muted, "универсальный контроллер");
+    ImFont* smallFont = U.fontSmall ? U.fontSmall : ImGui::GetFont();
+    dl->AddText(smallFont, S(12.0f), ImVec2(a.x + S(54), a.y + S(25)), ui::col::muted, "универсальный контроллер");
 }
 
 static void drawSidebarFooter(float sideW) {
@@ -3575,7 +3578,8 @@ static void drawSidebarFooter(float sideW) {
     std::snprintf(virtualType, sizeof virtualType, "%s%s",
                   g.s.mode == 1 ? "виртуальный DualShock 4" : "виртуальный Xbox 360",
                   g.slot[1].emu.running ? " × 2" : "");
-    dl->AddText(ImGui::GetFont(), S(11.5f), ImVec2(cardPos.x + S(28), cardPos.y + S(27)),
+    ImFont* smallFont = U.fontSmall ? U.fontSmall : ImGui::GetFont();
+    dl->AddText(smallFont, S(12.0f), ImVec2(cardPos.x + S(28), cardPos.y + S(27)),
                 ui::col::muted, virtualType);
     ImGui::Dummy(ImVec2(1, S(54)));
 
@@ -3583,7 +3587,7 @@ static void drawSidebarFooter(float sideW) {
     char versionText[64];
     std::snprintf(versionText, sizeof versionText, "Pad2System v%s", PAD2SYSTEM_VERSION);
     const ImVec2 versionPos = ImGui::GetCursorScreenPos();
-    dl->AddText(ImGui::GetFont(), S(11.5f), versionPos, ui::col::muted, versionText);
+    dl->AddText(smallFont, S(12.0f), versionPos, ui::col::muted, versionText);
     ImGui::Dummy(ImVec2(1, S(15)));
     ImGui::Dummy(ImVec2(1, S(5)));
 
@@ -3628,7 +3632,6 @@ static const char* pageSubtitle() {
 }
 
 static void drawHeader() {
-    Dev* ad = activeDev();
     const ImVec2 start = ImGui::GetCursorPos();
     const float avail = ImGui::GetContentRegionAvail().x;
     ImGui::PushFont(U.fontTitle);
@@ -3636,6 +3639,10 @@ static void drawHeader() {
     ImGui::PopFont();
     const float titleBottom = ImGui::GetCursorPosY();
 
+    // Выбор физического устройства и виртуального режима нужен только
+    // на страницах настройки контроллера.
+    if (U.page <= 4) {
+    Dev* ad = activeDev();
     // справа: какой геймпад показывать, выбор устройства и режим эмуляции
     const bool two = slotCount() > 1;
     const float gap = S(12);
@@ -3654,18 +3661,24 @@ static void drawHeader() {
         ImGui::SameLine(0, gap);
     }
     ImGui::SetNextItemWidth(comboW);
-    const bool devicePopupOpen = ImGui::BeginCombo("##dev", ad ? ad->name.c_str() : "— геймпад не найден —");
+    if (!ad) ImGui::PushStyleColor(ImGuiCol_Text, V(ui::col::muted));
+    ImGui::BeginDisabled(g.devs.empty());
+    const bool devicePopupOpen = ImGui::BeginCombo("##dev", ad ? ad->name.c_str() : "— геймпад не найден —",
+                                                    ImGuiComboFlags_NoArrowButton);
+    ImGui::EndDisabled();
+    if (!ad) ImGui::PopStyleColor();
     const ImVec2 deviceMin = ImGui::GetItemRectMin();
     const ImVec2 deviceMax = ImGui::GetItemRectMax();
-    // Единый контрастный шеврон поверх стандартной стрелки Combo.
     {
         ImDrawList* dl = ImGui::GetWindowDrawList();
         const float cx = deviceMax.x - S(17);
         const float cy = (deviceMin.y + deviceMax.y) * 0.5f;
-        const float r = S(3.5f);
-        const ImU32 arrowColor = ui::col::text;
-        dl->AddLine(ImVec2(cx - r, cy - r * 0.45f), ImVec2(cx, cy + r * 0.45f), arrowColor, S(1.7f));
-        dl->AddLine(ImVec2(cx, cy + r * 0.45f), ImVec2(cx + r, cy - r * 0.45f), arrowColor, S(1.7f));
+        const float r = S(3.2f);
+        const bool hovered = ImGui::IsItemHovered();
+        const ImU32 arrowColor = g.devs.empty() ? ui::alpha(ui::col::muted, 0.75f)
+                                                  : (hovered ? ui::col::text : ui::col::muted);
+        dl->AddLine(ImVec2(cx - r, cy - r * 0.45f), ImVec2(cx, cy + r * 0.45f), arrowColor, S(1.35f));
+        dl->AddLine(ImVec2(cx, cy + r * 0.45f), ImVec2(cx + r, cy - r * 0.45f), arrowColor, S(1.35f));
     }
     if (devicePopupOpen) {
         for (auto& d : g.devs) {
@@ -3706,6 +3719,7 @@ static void drawHeader() {
         ImGui::EndPopup();
     }
 
+    }
     ImGui::SetCursorPos(ImVec2(start.x, titleBottom));
     ImGui::TextColored(V(ui::col::muted), "%s", pageSubtitle());
     ImGui::Dummy(ImVec2(1, S(8)));
@@ -3774,7 +3788,7 @@ static void drawUI() {
             std::lock_guard<std::mutex> lock(g_updateMx);
             if (g_updateAvailable) items[9].badge = 1;
         }
-        int c = ui::navSidebar("nav", items, 10, U.page, U.nav, g.scale);
+        int c = ui::navSidebar("nav", items, 10, U.page, U.nav, g.scale, U.fontSmall);
         if (c >= 0) switchPage(c);
     }
     ImGui::EndChild();
@@ -3791,7 +3805,8 @@ static void drawUI() {
     // ---- содержимое
     ImGui::SameLine(0, 0);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(S(30), S(24)));
-    ImGui::BeginChild("content", ImVec2(0, 0), ImGuiChildFlags_AlwaysUseWindowPadding, 0);
+    ImGui::BeginChild("content", ImVec2(0, 0), ImGuiChildFlags_AlwaysUseWindowPadding,
+                      ImGuiWindowFlags_AlwaysVerticalScrollbar);
     ImGui::PopStyleVar();
     drawHeader();
 
@@ -3886,12 +3901,15 @@ int main(int argc, char** argv) {
     ImGui::CreateContext();
     ImGuiIO& io = ImGui::GetIO();
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+    io.ConfigNavCursorVisibleAuto = true;
     io.IniFilename = nullptr;
     ImFont* font = nullptr;
     const char* regular = "C:\\Windows\\Fonts\\segoeui.ttf";
     const char* semibold = "C:\\Windows\\Fonts\\seguisb.ttf";
     if (fs::exists(regular)) font = io.Fonts->AddFontFromFileTTF(regular, 18.0f * g.scale, nullptr, kGlyphRanges);
     if (!font) font = io.Fonts->AddFontDefault();
+    if (fs::exists(regular)) U.fontSmall = io.Fonts->AddFontFromFileTTF(regular, 12.0f * g.scale, nullptr, kGlyphRanges);
+    if (!U.fontSmall) U.fontSmall = font;
     const char* titlePath = fs::exists(semibold) ? semibold : regular;
     if (fs::exists(titlePath)) U.fontTitle = io.Fonts->AddFontFromFileTTF(titlePath, 28.0f * g.scale, nullptr, kGlyphRanges);
     if (!U.fontTitle) U.fontTitle = font;
@@ -3906,7 +3924,7 @@ int main(int argc, char** argv) {
     SDL_GameControllerAddMappingsFromFile((g.baseDir / "gamecontrollerdb.txt").string().c_str());
     for (int i = 0; i < SDL_NumJoysticks(); ++i)
         if (SDL_IsGameController(i)) addDevice(i);
-    logf("pad2steam запущен");
+    logf("Pad2System запущен");
 
     // если в прошлый раз программа закрылась аварийно — возвращаем скрытые геймпады
     if (g_hiddenCount.load() > 0) g_worker.post("Возвращаю геймпад", [] { hhUnhideAll(); });
