@@ -2313,6 +2313,7 @@ struct UiState {
     bool autoPageDone = false;
     bool updateAutoCheckStarted = false;
     ImFont* fontTitle = nullptr;
+    ImFont* fontSmall = nullptr;
 };
 static UiState U;
 
@@ -2353,6 +2354,7 @@ static void applyTheme(float scale) {
     c[ImGuiCol_SliderGrab] = V(ui::col::accent);
     c[ImGuiCol_SliderGrabActive] = V(ui::mix(ui::col::accent, IM_COL32(255, 255, 255, 255), 0.3f));
     c[ImGuiCol_CheckMark] = V(ui::col::accent);
+    c[ImGuiCol_NavCursor] = V(ui::alpha(ui::col::accent, 0.9f));
     c[ImGuiCol_Separator] = V(ui::col::line);
     c[ImGuiCol_ScrollbarBg] = ImVec4(0, 0, 0, 0);
     c[ImGuiCol_ScrollbarGrab] = V(ui::col::line);
@@ -2365,17 +2367,32 @@ static void applyTheme(float scale) {
     c[ImGuiCol_TableRowBgAlt] = V(ui::alpha(ui::col::panel, 0.5f));
     st.WindowRounding = 0.0f;
     st.ChildRounding = 12.0f;
-    st.FrameRounding = 8.0f;
+    st.FrameRounding = 5.0f;
     st.GrabRounding = 8.0f;
     st.PopupRounding = 10.0f;
     st.ScrollbarRounding = 8.0f;
     st.WindowBorderSize = 0.0f;
     st.PopupBorderSize = 1.0f;
-    st.FrameBorderSize = 0.0f;
+    st.FrameBorderSize = 1.0f;
     st.FramePadding = ImVec2(12, 7);
     st.ItemSpacing = ImVec2(12, 10);
-    st.ScrollbarSize = 12.0f;
+    st.ScrollbarSize = 8.0f;
     st.ScaleAllSizes(scale);
+}
+
+// ---- единый стиль чекбоксов
+
+static bool styledCheckbox(const char* label, bool* value) {
+    const ImVec4 background = V(*value ? ui::col::accent : ui::col::part);
+    const ImVec4 hovered = V(*value ? ui::mix(ui::col::accent, ui::col::text, 0.12f) : ui::col::panelHi);
+    const ImVec4 active = V(*value ? ui::mix(ui::col::accent, ui::col::text, 0.2f) : ui::col::panelHi);
+    ImGui::PushStyleColor(ImGuiCol_FrameBg, background);
+    ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, hovered);
+    ImGui::PushStyleColor(ImGuiCol_FrameBgActive, active);
+    ImGui::PushStyleColor(ImGuiCol_CheckMark, V(IM_COL32(10, 20, 40, 255)));
+    const bool changed = ImGui::Checkbox(label, value);
+    ImGui::PopStyleColor(4);
+    return changed;
 }
 
 // ---- карточки и мелкие элементы
@@ -2540,7 +2557,7 @@ static void pageHome() {
     // ---- как показывать геймпад
     {
         ImGui::AlignTextToFramePadding();
-        ImGui::TextColored(V(ui::col::muted), "Оверлей");
+        ImGui::TextColored(V(ui::col::muted), "Отображение геймпада");
         static const char* names[3] = {"Схема", "Простой", "Выкл"};
         for (int i = 0; i < 3; ++i) {
             ImGui::SameLine();
@@ -2568,7 +2585,7 @@ static void pageHome() {
         ImGui::PushStyleColor(ImGuiCol_FrameBg, V(ui::col::panelHi));
         ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, V(ui::alpha(ui::col::accent, 0.22f)));
         ImGui::PushStyleColor(ImGuiCol_CheckMark, V(ui::col::accent));
-        if (ImGui::Checkbox("Скрывать, когда окно не активно", &g.s.padHideInactive)) markDirty();
+        if (styledCheckbox("Скрывать, когда окно не активно", &g.s.padHideInactive)) markDirty();
         ImGui::PopStyleColor(3);
         ImGui::PopStyleVar();
         if (ImGui::IsItemHovered()) ImGui::SetTooltip("Скрывает визуализацию, пока окно Pad2System не находится на переднем плане.");
@@ -2803,11 +2820,11 @@ static void pageSticks() {
     ImGui::PopItemWidth();
     ImGui::Dummy(ImVec2(1, S(2)));
     ImGui::TextColored(V(ui::col::muted), "Инверсия осей");
-    ch |= ImGui::Checkbox("Левый X", &g.s.inv[0]); ImGui::SameLine();
-    ch |= ImGui::Checkbox("Левый Y", &g.s.inv[1]); ImGui::SameLine();
-    ch |= ImGui::Checkbox("Правый X", &g.s.inv[2]); ImGui::SameLine();
-    ch |= ImGui::Checkbox("Правый Y", &g.s.inv[3]);
-    ch |= ImGui::Checkbox("Поменять левый и правый стики местами", &g.s.swapSticks);
+    ch |= styledCheckbox("Левый X", &g.s.inv[0]); ImGui::SameLine();
+    ch |= styledCheckbox("Левый Y", &g.s.inv[1]); ImGui::SameLine();
+    ch |= styledCheckbox("Правый X", &g.s.inv[2]); ImGui::SameLine();
+    ch |= styledCheckbox("Правый Y", &g.s.inv[3]);
+    ch |= styledCheckbox("Поменять левый и правый стики местами", &g.s.swapSticks);
     cardEnd();
     if (ch) markDirty();
 }
@@ -2854,16 +2871,16 @@ static void pageTouch() {
     else if (d->touchpads <= 0) ImGui::TextColored(V(ui::col::bad), "У этого геймпада нет тачпада, либо программа не получила к нему доступ.");
 
     cardBegin("touch_card");
-    ch |= ImGui::Checkbox("Тачпад управляет курсором мыши", &g.s.touchMouse);
+    ch |= styledCheckbox("Тачпад управляет курсором мыши", &g.s.touchMouse);
     ImGui::BeginDisabled(!g.s.touchMouse);
     ImGui::SetNextItemWidth(S(320));
     ch |= ImGui::SliderFloat("Чувствительность курсора", &g.s.touchSens, 0.2f, 4.0f, "%.2f");
-    ch |= ImGui::Checkbox("Тап = клик (двумя пальцами — правый клик)", &g.s.touchTap);
-    ch |= ImGui::Checkbox("Нажатие на тачпад = левая кнопка мыши (в Steam не передаётся)", &g.s.touchClickMouse);
-    ch |= ImGui::Checkbox("Два пальца = прокрутка", &g.s.touchScroll);
+    ch |= styledCheckbox("Тап = клик (двумя пальцами — правый клик)", &g.s.touchTap);
+    ch |= styledCheckbox("Нажатие на тачпад = левая кнопка мыши (в Steam не передаётся)", &g.s.touchClickMouse);
+    ch |= styledCheckbox("Два пальца = прокрутка", &g.s.touchScroll);
     ImGui::SetNextItemWidth(S(320));
     ch |= ImGui::SliderFloat("Скорость прокрутки", &g.s.touchScrollSpeed, 0.2f, 4.0f, "%.2f");
-    ch |= ImGui::Checkbox("Обратное направление прокрутки", &g.s.touchScrollInvert);
+    ch |= styledCheckbox("Обратное направление прокрутки", &g.s.touchScrollInvert);
     ImGui::EndDisabled();
     cardEnd();
     if (ch) markDirty();
@@ -3012,8 +3029,8 @@ static void pageKeys() {
     bool ch = false;
     cardBegin("keys_card");
     sectionTitle("ГОРЯЧИЕ КЛАВИШИ");
-    ch |= ImGui::Checkbox("Включить горячие клавиши (работают и поверх игр)", &g.s.hkEnabled);
-    ch |= ImGui::Checkbox("Звуковой сигнал при переключении", &g.s.hkSound);
+    ch |= styledCheckbox("Включить горячие клавиши (работают и поверх игр)", &g.s.hkEnabled);
+    ch |= styledCheckbox("Звуковой сигнал при переключении", &g.s.hkSound);
     ImGui::Dummy(ImVec2(1, S(4)));
     hkRow("Отключить / включить геймпад", 0, g.s.hkPauseMods, g.s.hkPauseVk, 3, 0x79);
     hkRow("Запустить / остановить эмуляцию", 1, g.s.hkEmuMods, g.s.hkEmuVk, 3, 0x7A);
@@ -3033,7 +3050,7 @@ static void pageKeys() {
 
     cardBegin("padoff_card");
     sectionTitle("ОТКЛЮЧЕНИЕ ГЕЙМПАДА КНОПКАМИ");
-    if (ImGui::Checkbox("Отключать геймпад комбинацией кнопок на нём", &g.s.padOffEnable)) markDirty();
+    if (styledCheckbox("Отключать геймпад комбинацией кнопок на нём", &g.s.padOffEnable)) markDirty();
     {
         const bool ps = g.s.mode == 1;
         std::string combo;
@@ -3087,7 +3104,7 @@ static void pageKeys() {
 
     cardBegin("lat_card");
     sectionTitle("ЗАДЕРЖКА ВВОДА");
-    if (ImGui::Checkbox("Режим низкой задержки", &g.s.lowLatency)) {
+    if (styledCheckbox("Режим низкой задержки", &g.s.lowLatency)) {
         applyPerformance(g.s.lowLatency);
         markDirty();
     }
@@ -3291,8 +3308,8 @@ static void pageSystem() {
 
     cardBegin("sys_opts");
     sectionTitle("ПАРАМЕТРЫ КОМПОНЕНТОВ");
-    if (ImGui::Checkbox("Проверять компоненты при запуске", &g.s.depsCheckOnStart)) markDirty();
-    if (ImGui::Checkbox("Сразу устанавливать недостающие (Windows спросит разрешение)", &g.s.depsAutoInstall)) markDirty();
+    if (styledCheckbox("Проверять компоненты при запуске", &g.s.depsCheckOnStart)) markDirty();
+    if (styledCheckbox("Сразу устанавливать недостающие (Windows спросит разрешение)", &g.s.depsAutoInstall)) markDirty();
     ImGui::Dummy(ImVec2(1, S(4)));
     ImGui::Text("Папка с готовыми установщиками");    {
         char buf[600];
@@ -3355,7 +3372,7 @@ static void pageSystem() {
         ImGui::Text("Скрыто устройств: %d", sys.hh.hidden);
         ImGui::Dummy(ImVec2(1, S(4)));
 
-        if (ImGui::Checkbox("Скрывать геймпад автоматически, пока работает эмуляция", &g.s.hhAutoHide)) markDirty();
+        if (styledCheckbox("Скрывать геймпад автоматически, пока работает эмуляция", &g.s.hhAutoHide)) markDirty();
         ImGui::TextColored(V(ui::col::muted), "При остановке эмуляции геймпад снова станет виден.");
         ImGui::Dummy(ImVec2(1, S(4)));
 
@@ -3418,7 +3435,7 @@ static void pageSystem() {
                                               "Настройки кнопок и стиков общие для обоих.");
         ImGui::Dummy(ImVec2(1, S(4)));
     }
-    if (ImGui::Checkbox("Запускать эмуляцию при старте программы", &g.s.autostart)) markDirty();
+    if (styledCheckbox("Запускать эмуляцию при старте программы", &g.s.autostart)) markDirty();
     ImGui::Dummy(ImVec2(1, S(2)));
     ImGui::TextColored(V(ui::col::muted), "Настройки: %s", g.dataDir.string().c_str());
     if (ImGui::Button("Открыть папку с настройками")) ShellExecuteW(nullptr, L"open", g.dataDir.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
@@ -3549,7 +3566,8 @@ static void drawBrand() {
     ui::drawIcon(dl, 0, ImVec2((a.x + b.x) * 0.5f, (a.y + b.y) * 0.5f), S(21), IM_COL32(10, 20, 40, 255), S(2.0f));
     ImFont* tf = U.fontTitle ? U.fontTitle : ImGui::GetFont();
     dl->AddText(tf, S(22), ImVec2(a.x + S(54), a.y - S(2)), ui::col::text, "Pad2System");
-    dl->AddText(ImGui::GetFont(), S(11.5f), ImVec2(a.x + S(54), a.y + S(25)), ui::col::muted, "универсальный контроллер");
+    dl->AddText(U.fontSmall ? U.fontSmall : ImGui::GetFont(), S(12.0f),
+                ImVec2(a.x + S(54), a.y + S(25)), ui::col::muted, "универсальный контроллер");
 }
 
 static void drawSidebarFooter(float sideW) {
@@ -3575,15 +3593,16 @@ static void drawSidebarFooter(float sideW) {
     std::snprintf(virtualType, sizeof virtualType, "%s%s",
                   g.s.mode == 1 ? "виртуальный DualShock 4" : "виртуальный Xbox 360",
                   g.slot[1].emu.running ? " × 2" : "");
-    dl->AddText(ImGui::GetFont(), S(11.5f), ImVec2(cardPos.x + S(28), cardPos.y + S(27)),
-                ui::col::muted, virtualType);
+    dl->AddText(U.fontSmall ? U.fontSmall : ImGui::GetFont(), S(12.0f),
+                ImVec2(cardPos.x + S(28), cardPos.y + S(27)), ui::col::muted, virtualType);
     ImGui::Dummy(ImVec2(1, S(54)));
 
     ImGui::SetCursorPosX(S(16));
     char versionText[64];
     std::snprintf(versionText, sizeof versionText, "Pad2System v%s", PAD2SYSTEM_VERSION);
     const ImVec2 versionPos = ImGui::GetCursorScreenPos();
-    dl->AddText(ImGui::GetFont(), S(11.5f), versionPos, ui::col::muted, versionText);
+    dl->AddText(U.fontSmall ? U.fontSmall : ImGui::GetFont(), S(12.0f), versionPos,
+                ui::col::muted, versionText);
     ImGui::Dummy(ImVec2(1, S(15)));
     ImGui::Dummy(ImVec2(1, S(5)));
 
@@ -3619,7 +3638,7 @@ static const char* pageSubtitle() {
     if (!ad)
         return "Подключите геймпад по USB или Bluetooth — он появится здесь автоматически.";
     if (g.s.padView == 2)
-        return "Визуализация выключена. Выберите «Схема» или «Простой» в настройке «Оверлей».";
+        return "Визуализация выключена. Выберите «Схема» или «Простой» в настройке «Отображение геймпада».";
     if (vs().paused)
         return "Геймпад на паузе. Нажмите «Включить геймпад» или используйте Ctrl+Alt+F10.";
     if (!vs().emu.running)
@@ -3636,7 +3655,8 @@ static void drawHeader() {
     ImGui::PopFont();
     const float titleBottom = ImGui::GetCursorPosY();
 
-    // справа: какой геймпад показывать, выбор устройства и режим эмуляции
+    // Параметры контроллера нужны только на страницах его настройки.
+    if (U.page <= 4) {
     const bool two = slotCount() > 1;
     const float gap = S(12);
     const float segW = ui::segmentedWidth("Xbox 360", "DualShock 4", g.scale);
@@ -3654,26 +3674,33 @@ static void drawHeader() {
         ImGui::SameLine(0, gap);
     }
     ImGui::SetNextItemWidth(comboW);
-    const bool devicePopupOpen = ImGui::BeginCombo("##dev", ad ? ad->name.c_str() : "— геймпад не найден —");
+    const char* devicePreview = ad ? ad->name.c_str()
+                                   : (g.devs.empty() ? "— геймпад не найден —" : "Выберите геймпад");
+    ImGui::BeginDisabled(g.devs.empty());
+    const bool devicePopupOpen = ImGui::BeginCombo("##dev", devicePreview);
     const ImVec2 deviceMin = ImGui::GetItemRectMin();
     const ImVec2 deviceMax = ImGui::GetItemRectMax();
-    // Единый контрастный шеврон поверх стандартной стрелки Combo.
+    const bool deviceHovered = ImGui::IsItemHovered();
     {
         ImDrawList* dl = ImGui::GetWindowDrawList();
+        const ImVec2 arrowMin(deviceMax.x - S(34), deviceMin.y + S(2));
+        const ImVec2 arrowMax(deviceMax.x - S(2), deviceMax.y - S(2));
+        dl->AddRectFilled(arrowMin, arrowMax,
+                          ImGui::GetColorU32(V(deviceHovered ? ui::col::panelHi : ui::col::part)), S(4.0f));
         const float cx = deviceMax.x - S(17);
         const float cy = (deviceMin.y + deviceMax.y) * 0.5f;
         const float r = S(3.5f);
-        const ImU32 arrowColor = ui::col::text;
-        dl->AddLine(ImVec2(cx - r, cy - r * 0.45f), ImVec2(cx, cy + r * 0.45f), arrowColor, S(1.7f));
-        dl->AddLine(ImVec2(cx, cy + r * 0.45f), ImVec2(cx + r, cy - r * 0.45f), arrowColor, S(1.7f));
+        const ImU32 arrowColor = !g.devs.empty() && deviceHovered ? ui::col::text : ui::col::muted;
+        dl->AddLine(ImVec2(cx - r, cy - r * 0.45f), ImVec2(cx, cy + r * 0.45f), arrowColor, S(1.35f));
+        dl->AddLine(ImVec2(cx, cy + r * 0.45f), ImVec2(cx + r, cy - r * 0.45f), arrowColor, S(1.35f));
     }
     if (devicePopupOpen) {
         for (auto& d : g.devs) {
             if (ImGui::Selectable(d.name.c_str(), d.id == g.slot[g.view].devId)) assignDevice(g.view, d.id);
         }
-        if (g.devs.empty()) ImGui::TextColored(V(ui::col::muted), "Подключите геймпад");
         ImGui::EndCombo();
     }
+    ImGui::EndDisabled();
     ImGui::SameLine(0, gap);
     int mode = g.s.mode;
     if (ui::segmented("mode", "Xbox 360", "DualShock 4", mode, U.segAnim, g.scale,
@@ -3704,6 +3731,7 @@ static void drawHeader() {
             ImGui::CloseCurrentPopup();
         }
         ImGui::EndPopup();
+    }
     }
 
     ImGui::SetCursorPos(ImVec2(start.x, titleBottom));
@@ -3774,7 +3802,7 @@ static void drawUI() {
             std::lock_guard<std::mutex> lock(g_updateMx);
             if (g_updateAvailable) items[9].badge = 1;
         }
-        int c = ui::navSidebar("nav", items, 10, U.page, U.nav, g.scale);
+        int c = ui::navSidebar("nav", items, 10, U.page, U.nav, g.scale, U.fontSmall);
         if (c >= 0) switchPage(c);
     }
     ImGui::EndChild();
@@ -3791,7 +3819,9 @@ static void drawUI() {
     // ---- содержимое
     ImGui::SameLine(0, 0);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(S(30), S(24)));
-    ImGui::BeginChild("content", ImVec2(0, 0), ImGuiChildFlags_AlwaysUseWindowPadding, 0);
+    ImGui::BeginChild("content", ImVec2(0, 0),
+                      ImGuiChildFlags_AlwaysUseWindowPadding,
+                      ImGuiWindowFlags_AlwaysVerticalScrollbar);
     ImGui::PopStyleVar();
     drawHeader();
 
@@ -3886,12 +3916,17 @@ int main(int argc, char** argv) {
     ImGui::CreateContext();
     ImGuiIO& io = ImGui::GetIO();
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+    io.ConfigNavCursorVisibleAuto = true;
+    io.ConfigNavCursorVisibleAlways = false;
     io.IniFilename = nullptr;
     ImFont* font = nullptr;
     const char* regular = "C:\\Windows\\Fonts\\segoeui.ttf";
     const char* semibold = "C:\\Windows\\Fonts\\seguisb.ttf";
     if (fs::exists(regular)) font = io.Fonts->AddFontFromFileTTF(regular, 18.0f * g.scale, nullptr, kGlyphRanges);
     if (!font) font = io.Fonts->AddFontDefault();
+    if (fs::exists(regular))
+        U.fontSmall = io.Fonts->AddFontFromFileTTF(regular, 12.5f * g.scale, nullptr, kGlyphRanges);
+    if (!U.fontSmall) U.fontSmall = font;
     const char* titlePath = fs::exists(semibold) ? semibold : regular;
     if (fs::exists(titlePath)) U.fontTitle = io.Fonts->AddFontFromFileTTF(titlePath, 28.0f * g.scale, nullptr, kGlyphRanges);
     if (!U.fontTitle) U.fontTitle = font;
