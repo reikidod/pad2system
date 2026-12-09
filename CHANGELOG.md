@@ -2,10 +2,11 @@
 
 All notable changes are documented here. The project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [0.1.50] - 2026-12-09
 
 ### Added
 - Add physical DualSense extended-button input slots to the remapping table, including the microphone mute control and SDL's additional controller buttons.
+- Support reading the DualSense touchpad click and additional Fn/Edge paddle inputs through SDL2 HIDAPI.
 - Document physical DualSense support through SDL2 HIDAPI over USB and Bluetooth.
 
 ### Changed
