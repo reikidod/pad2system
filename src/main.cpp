@@ -55,8 +55,9 @@ static_assert((int)SDL_CONTROLLER_BUTTON_MAX == (int)ui::PB_COUNT, "индекс
 struct BtnInfo {
     const char* key;               // имя в ini-файле
     SDL_GameControllerButton btn;  // кнопка SDL
-    const char* xbox;              // название в раскладке Xbox
-    const char* ps;                // название в раскладке DualShock
+    const char* xbox;              // нейтральное название для раскладки Xbox
+    const char* ps;                // название для контроллеров PlayStation
+    bool output = true;            // можно ли отправить эту кнопку виртуальному X360/DS4
 };
 
 static const BtnInfo kBtn[] = {
@@ -64,7 +65,7 @@ static const BtnInfo kBtn[] = {
     {"b", SDL_CONTROLLER_BUTTON_B, "B", "Circle"},
     {"x", SDL_CONTROLLER_BUTTON_X, "X", "Square"},
     {"y", SDL_CONTROLLER_BUTTON_Y, "Y", "Triangle"},
-    {"back", SDL_CONTROLLER_BUTTON_BACK, "Back", "Share"},
+    {"back", SDL_CONTROLLER_BUTTON_BACK, "Back", "Create / Share"},
     {"guide", SDL_CONTROLLER_BUTTON_GUIDE, "Guide", "PS"},
     {"start", SDL_CONTROLLER_BUTTON_START, "Start", "Options"},
     {"leftstick", SDL_CONTROLLER_BUTTON_LEFTSTICK, "L3", "L3"},
@@ -75,7 +76,14 @@ static const BtnInfo kBtn[] = {
     {"dpdown", SDL_CONTROLLER_BUTTON_DPAD_DOWN, "D-pad вниз", "D-pad вниз"},
     {"dpleft", SDL_CONTROLLER_BUTTON_DPAD_LEFT, "D-pad влево", "D-pad влево"},
     {"dpright", SDL_CONTROLLER_BUTTON_DPAD_RIGHT, "D-pad вправо", "D-pad вправо"},
-    {"touchpad", SDL_CONTROLLER_BUTTON_TOUCHPAD, "Touchpad (только DS4)", "Touchpad"},
+    // SDL HIDAPI PS5 exposes DualSense-specific controls through the extended
+    // MISC1/PADDLE button slots. Keep them available as physical inputs.
+    {"misc1", SDL_CONTROLLER_BUTTON_MISC1, "Доп. кнопка", "Mute", false},
+    {"paddle1", SDL_CONTROLLER_BUTTON_PADDLE1, "Доп. 1", "Touchpad click", false},
+    {"paddle2", SDL_CONTROLLER_BUTTON_PADDLE2, "Доп. 2", "Fn L", false},
+    {"paddle3", SDL_CONTROLLER_BUTTON_PADDLE3, "Доп. 3", "Fn R", false},
+    {"paddle4", SDL_CONTROLLER_BUTTON_PADDLE4, "Доп. 4", "Paddle L", false},
+    {"touchpad", SDL_CONTROLLER_BUTTON_TOUCHPAD, "Touchpad", "Paddle R", false},
 };
 static const int kBtnCount = (int)(sizeof(kBtn) / sizeof(kBtn[0]));
 
@@ -2698,8 +2706,9 @@ static void pageHome() {
         int b = kBtn[i].btn;
         if (!vs().st.raw[b]) continue;
         char t[96];
-        if (g.s.map[b] != b) std::snprintf(t, sizeof t, "%s → %s", kBtn[i].xbox, btnName(g.s.map[b], ps));
-        else std::snprintf(t, sizeof t, "%s", kBtn[i].xbox);
+        const char* physicalName = ps ? kBtn[i].ps : kBtn[i].xbox;
+        if (g.s.map[b] != b) std::snprintf(t, sizeof t, "%s → %s", physicalName, btnName(g.s.map[b], ps));
+        else std::snprintf(t, sizeof t, "%s", physicalName);
         chip(t, g.s.map[b] != b ? ui::alpha(ui::col::warn, 0.9f) : ui::col::accent, IM_COL32(10, 16, 30, 255), any, rightEdge);
         any = true;
     }
@@ -2777,6 +2786,7 @@ static void pageButtons() {
             ImGui::SetNextItemWidth(-1);
             if (ImGui::BeginCombo("##to", btnName(g.s.map[b], ps))) {
                 for (int j = 0; j < kBtnCount; ++j) {
+                    if (!kBtn[j].output) continue;
                     if (ImGui::Selectable(btnName(kBtn[j].btn, ps), g.s.map[b] == kBtn[j].btn)) {
                         g.s.map[b] = kBtn[j].btn;
                         markDirty();
