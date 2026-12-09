@@ -79,11 +79,11 @@ static const BtnInfo kBtn[] = {
     // SDL HIDAPI PS5 exposes DualSense-specific controls through the extended
     // MISC1/PADDLE button slots. Keep them available as physical inputs.
     {"misc1", SDL_CONTROLLER_BUTTON_MISC1, "Доп. кнопка", "Mute", false},
-    {"paddle1", SDL_CONTROLLER_BUTTON_PADDLE1, "Доп. 1", "Touchpad click", false},
-    {"paddle2", SDL_CONTROLLER_BUTTON_PADDLE2, "Доп. 2", "Fn L", false},
-    {"paddle3", SDL_CONTROLLER_BUTTON_PADDLE3, "Доп. 3", "Fn R", false},
-    {"paddle4", SDL_CONTROLLER_BUTTON_PADDLE4, "Доп. 4", "Paddle L", false},
-    {"touchpad", SDL_CONTROLLER_BUTTON_TOUCHPAD, "Touchpad", "Paddle R", false},
+    {"paddle1", SDL_CONTROLLER_BUTTON_PADDLE1, "Доп. 1", "Fn L", false},
+    {"paddle2", SDL_CONTROLLER_BUTTON_PADDLE2, "Доп. 2", "Fn R", false},
+    {"paddle3", SDL_CONTROLLER_BUTTON_PADDLE3, "Доп. 3", "Paddle L", false},
+    {"paddle4", SDL_CONTROLLER_BUTTON_PADDLE4, "Доп. 4", "Paddle R", false},
+    {"touchpad", SDL_CONTROLLER_BUTTON_TOUCHPAD, "Touchpad", "Touchpad click", false},
 };
 static const int kBtnCount = (int)(sizeof(kBtn) / sizeof(kBtn[0]));
 
@@ -311,6 +311,29 @@ struct PadState {
     float lt = 0, rt = 0;                     // триггеры 0..1
 };
 
+// SDL2 HIDAPI reports the DualSense-specific controls as raw joystick buttons
+// 16..20, outside the standard GameController mapping. Normalize them to the
+// public SDL button slots so remapping, live status and pad-off shortcuts work.
+static bool physicalButtonDown(SDL_GameController* gc, SDL_GameControllerButton button) {
+    if (SDL_GameControllerGetType(gc) == SDL_CONTROLLER_TYPE_PS5) {
+        int rawButton = -1;
+        switch (button) {
+            case SDL_CONTROLLER_BUTTON_TOUCHPAD: rawButton = 16; break; // PS5 touchpad click
+            case SDL_CONTROLLER_BUTTON_PADDLE1:  rawButton = 17; break; // left function
+            case SDL_CONTROLLER_BUTTON_PADDLE2:  rawButton = 18; break; // right function
+            case SDL_CONTROLLER_BUTTON_PADDLE3:  rawButton = 19; break; // left Edge paddle
+            case SDL_CONTROLLER_BUTTON_PADDLE4:  rawButton = 20; break; // right Edge paddle
+            default: break;
+        }
+        if (rawButton >= 0) {
+            SDL_Joystick* joystick = SDL_GameControllerGetJoystick(gc);
+            return rawButton < SDL_JoystickNumButtons(joystick) &&
+                   SDL_JoystickGetButton(joystick, rawButton) != 0;
+        }
+    }
+    return SDL_GameControllerGetButton(gc, button) != 0;
+}
+
 static float norm(Sint16 v) { return v < 0 ? v / 32768.0f : v / 32767.0f; }
 
 // радиальная мёртвая зона с перемасштабированием
@@ -325,7 +348,7 @@ static void radial(float& x, float& y, float dz) {
 static PadState readPad(SDL_GameController* gc, const Settings& s) {
     PadState st;
     for (int i = 0; i < SDL_CONTROLLER_BUTTON_MAX; ++i)
-        st.raw[i] = SDL_GameControllerGetButton(gc, (SDL_GameControllerButton)i) != 0;
+        st.raw[i] = physicalButtonDown(gc, (SDL_GameControllerButton)i);
     // если тачпад работает как мышь, его нажатие в Steam не передаём
     const bool tpAsMouse = s.touchMouse && s.touchClickMouse;
     for (int i = 0; i < SDL_CONTROLLER_BUTTON_MAX; ++i)
@@ -2207,7 +2230,7 @@ static int bitCount(int v) {
 static void padOffStep(const Dev& d, int idx) {
     int cur = 0;
     for (const auto& b : kBtn)
-        if (SDL_GameControllerGetButton(d.gc, b.btn)) cur |= 1 << (int)b.btn;
+        if (physicalButtonDown(d.gc, b.btn)) cur |= 1 << (int)b.btn;
     static Uint64 sinceArr[2] = {0, 0};
     static bool firedArr[2] = {false, false};
     Uint64& since = sinceArr[idx];
