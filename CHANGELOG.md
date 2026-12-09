@@ -4,6 +4,13 @@ All notable changes are documented here. The project follows [Keep a Changelog](
 
 ## [Unreleased]
 
+### Added
+- Add physical DualSense extended-button input slots to the remapping table, including the microphone mute control and SDL's additional controller buttons.
+- Document physical DualSense support through SDL2 HIDAPI over USB and Bluetooth.
+
+### Changed
+- Show PlayStation-specific names for live button input when the virtual output mode is DualShock 4.
+
 ## [0.1.49] - 2026-12-06
 
 ### Changed
