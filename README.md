@@ -8,7 +8,7 @@
 
 <p align="center"><a href="https://github.com/reikidod/pad2system/releases/latest">Последний релиз</a> · <a href="https://github.com/reikidod/pad2system/issues">Поддержка</a> · <a href="LICENSE">MIT License</a></p>
 
-**Pad2System** — эмулятор геймпада для Windows: преобразует ввод совместимого контроллера в виртуальный Xbox 360 или DualShock 4.
+**Pad2System** — эмулятор геймпада для Windows: принимает ввод совместимых контроллеров, включая Sony DualSense (PS5), и преобразует его в виртуальный Xbox 360 или DualShock 4.
 
 [![Latest release](https://img.shields.io/github/v/release/reikidod/pad2system?display_name=tag)](https://github.com/reikidod/pad2system/releases/latest)
 [![MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -26,6 +26,8 @@ Pad2System — небольшое Windows-приложение для созда
 Подтверждены текущим исходным кодом:
 
 - Виртуальные устройства Xbox 360 и DualShock 4 через ViGEmBus.
+- Поддержка физических DualShock 4 и DualSense по USB и Bluetooth через SDL2 HIDAPI (при доступности устройства в Windows).
+- Чтение кнопок DualSense, стиков, адаптивных триггеров как обычных аналоговых осей, тачпада и состояния батареи в пределах возможностей SDL2.
 - До двух контроллеров с независимым запуском и повторным подключением слотов.
 - Переназначение физических кнопок на виртуальные.
 - Настройка мёртвых зон, инверсии осей и обмена стиков.
@@ -86,7 +88,7 @@ Pad2System Setup не устанавливает драйверы. Их уста
 
 1. Установите ViGEmBus; перезагрузитесь, если этого потребует драйвер.
 2. Установите приложение или распакуйте portable ZIP.
-3. Подключите совместимый геймпад по USB или Bluetooth.
+3. Подключите совместимый геймпад по USB или Bluetooth. DualSense определяется через встроенный HIDAPI-драйвер SDL2.
 4. Выберите Xbox 360 или DualShock 4.
 5. Нажмите «Запустить эмуляцию».
 6. Проверьте виртуальный контроллер в настройках Steam.
