@@ -186,7 +186,7 @@ jobs:
           }
           $tag = $env:GITHUB_REF_NAME
           $version = $tag.Substring(1)
-          if ($version -notmatch '^\d+\.\d+\.\d+
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Invalid release tag: $tag" }
           "version=$version" >> $env:GITHUB_OUTPUT
           "tag=$tag" >> $env:GITHUB_OUTPUT
           Write-Host "Release target: $tag"
@@ -241,9 +241,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "${{ steps.release_meta.outputs.tag }}" build/release/* --target "$env:GITHUB_SHA" --latest --title "Pad2System ${{ steps.release_meta.outputs.tag }}" --notes-file build/release-notes.md
-) { throw "Invalid release tag: $tag" }
-          "version=$version" >> $env:GITHUB_OUTPUT
-          "tag=$tag" >> $env:GITHUB_OUTPUT
           Write-Host "Release target: $tag"
 
       - name: Skip if this version is already released
