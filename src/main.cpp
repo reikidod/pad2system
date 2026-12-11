@@ -41,6 +41,7 @@
 #include <fstream>
 #include <functional>
 #include <mutex>
+#include <memory>
 #include <string>
 #include <thread>
 #include <unordered_map>
@@ -1649,31 +1650,42 @@ static void uninstallDependencyAsync(int i) {
     g_worker.post(i == 0 ? "Удаление ViGEmBus" : "Удаление HidHide", [i] { uninstallDependency(i); });
 }
 
-// ---- выбор папки (в отдельном потоке, чтобы не останавливать опрос геймпада)
-static std::atomic<bool> g_picking{false}, g_pickReady{false};
-static std::mutex g_pickMx;
-static std::string g_pickResult;
+// ---- выбор папки: поток владеет состоянием результата до собственного завершения
+struct PickState {
+    std::atomic<bool> picking{false};
+    std::atomic<bool> ready{false};
+    std::mutex mutex;
+    std::string result;
+};
+static std::shared_ptr<PickState> g_pickState = std::make_shared<PickState>();
 
 static void pickFolderAsync() {
-    if (g_picking.exchange(true)) return;
-    std::thread([] {
-        CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-        std::string res;
-        BROWSEINFOW bi{};
-        bi.lpszTitle = L"Папка с установщиками ViGEmBus и HidHide";
-        bi.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE;
-        if (LPITEMIDLIST pidl = SHBrowseForFolderW(&bi)) {
-            wchar_t path[MAX_PATH] = {};
-            if (SHGetPathFromIDListW(pidl, path)) res = toUtf8(path);
-            CoTaskMemFree(pidl);
+    const auto state = g_pickState;
+    if (state->picking.exchange(true)) return;
+    std::thread([state] {
+        std::string result;
+        const HRESULT comResult = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+        if (SUCCEEDED(comResult)) {
+            try {
+                BROWSEINFOW bi{};
+                bi.lpszTitle = L"Папка с установщиками ViGEmBus и HidHide";
+                bi.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE;
+                if (LPITEMIDLIST pidl = SHBrowseForFolderW(&bi)) {
+                    wchar_t path[MAX_PATH] = {};
+                    if (SHGetPathFromIDListW(pidl, path)) result = toUtf8(path);
+                    CoTaskMemFree(pidl);
+                }
+            } catch (...) {
+                result.clear();
+            }
+            CoUninitialize();
         }
-        CoUninitialize();
         {
-            std::lock_guard<std::mutex> lk(g_pickMx);
-            g_pickResult = res;
+            std::lock_guard<std::mutex> lock(state->mutex);
+            state->result = std::move(result);
         }
-        g_pickReady = true;
-        g_picking = false;
+        state->ready = true;
+        state->picking = false;
     }).detach();
 }
 
@@ -3569,7 +3581,7 @@ static void pageSystem() {
             markDirty();
         }
         ImGui::SameLine();
-        ImGui::BeginDisabled(g_picking.load());
+        ImGui::BeginDisabled(g_pickState->picking.load());
         if (ImGui::Button("Выбрать…")) pickFolderAsync();
         ImGui::EndDisabled();
         ImGui::SameLine();
@@ -3713,7 +3725,7 @@ static void checkUpdateAsync() {
         g_updateChecking = true;
         g_updateError.clear();
     }
-    std::thread([] {
+    g_worker.post("Проверка обновлений", [] {
         auto result = pad2update::check(PAD2SYSTEM_VERSION);
         std::lock_guard<std::mutex> lock(g_updateMx);
         g_updateChecking = false;
@@ -3723,7 +3735,7 @@ static void checkUpdateAsync() {
         g_updateUrl = result.downloadUrl;
         g_updateSha256 = result.expectedSha256;
         g_updateError = result.error;
-    }).detach();
+    });
 }
 
 static bool installUpdateAsync() {
@@ -3736,7 +3748,7 @@ static bool installUpdateAsync() {
         url = g_updateUrl;
         expectedSha256 = g_updateSha256;
     }
-    std::thread([url, expectedSha256] {
+    g_worker.post("Установка обновления", [url, expectedSha256] {
         std::string error;
         fs::path exe = fs::path(selfPath());
         if (!pad2update::install(url, expectedSha256, exe, GetCurrentProcessId(), error)) {
@@ -3746,7 +3758,7 @@ static bool installUpdateAsync() {
             return;
         }
         SDL_Event quit{}; quit.type = SDL_QUIT; SDL_PushEvent(&quit);
-    }).detach();
+    });
     return true;
 }
 
@@ -4022,12 +4034,13 @@ static void drawUI() {
     hkCaptureStep();
     if (!U.updateAutoCheckStarted) { U.updateAutoCheckStarted = true; checkUpdateAsync(); }
     SysState sys = sysSnapshot();
-    if (g_pickReady.exchange(false)) {
-        std::lock_guard<std::mutex> lk(g_pickMx);
-        if (!g_pickResult.empty()) {
-            g.s.depsDir = g_pickResult;
+    if (g_pickState->ready.exchange(false)) {
+        std::lock_guard<std::mutex> lock(g_pickState->mutex);
+        if (!g_pickState->result.empty()) {
+            g.s.depsDir = g_pickState->result;
             markDirty();
         }
+        g_pickState->result.clear();
     }
     if (sys.checked && !U.autoPageDone) {
         U.autoPageDone = true;

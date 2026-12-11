@@ -13,6 +13,7 @@
 - Report background Worker exceptions in the application log.
 - Handle ViGEm virtual-target allocation failure before calling the driver API.
 - Bound system-command output and enforce timeouts even while a child process continuously writes.
+- Run update check/install jobs on the managed Worker and give the folder picker shared-owned result state to avoid shutdown lifetime races.
 
 ### Fixed
 - Correct the touchpad visualization to read touch state from the assigned player slot.
