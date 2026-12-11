@@ -169,7 +169,14 @@ static std::string lower(std::string s) {
     return s;
 }
 static float toF(const std::string& v, float def) {
-    try { return std::stof(v); } catch (...) { return def; }
+    try {
+        size_t parsed = 0;
+        const float value = std::stof(v, &parsed);
+        if (parsed != v.size() || !std::isfinite(value)) return def;
+        return value;
+    } catch (...) {
+        return def;
+    }
 }
 static bool toB(const std::string& v) { return v == "1" || v == "true" || v == "yes" || v == "on"; }
 
@@ -2632,9 +2639,9 @@ static void pageHomeTwoControllers() {
             in.hasLed = d && d->hasLed;
             in.led = IM_COL32(sl.curLed[0], sl.curLed[1], sl.curLed[2], 255);
             for (int f = 0; f < 2; ++f) {
-                in.tpDown[f] = d && d->tpDown[f];
-                in.tpX[f] = d ? d->tpX[f] : 0.0f;
-                in.tpY[f] = d ? d->tpY[f] : 0.0f;
+                in.tpDown[f] = d && sl.tpDown[f];
+                in.tpX[f] = d ? sl.tpX[f] : 0.0f;
+                in.tpY[f] = d ? sl.tpY[f] : 0.0f;
             }
             in.caption = d ? d->name.c_str() : "";
             in.scale = g.scale;
