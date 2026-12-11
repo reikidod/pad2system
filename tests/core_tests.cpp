@@ -1,6 +1,8 @@
 #include "controller_math.h"
 #include "slot_assignment.h"
 #include "config_values.h"
+#define NOMINMAX
+#include "updater.h"
 
 #include <array>
 #include <cmath>
@@ -59,6 +61,24 @@ int main() {
     require(pad2::config::parseInteger("2147483648", 7) == 7, "integer overflow is rejected");
     require(pad2::config::parseInteger("-2147483649", 7) == 7, "integer underflow is rejected");
     require(pad2::config::parseInteger("12.5", 7) == 7, "fractional integer setting is rejected");
+
+    require(pad2update::isSha256Hex(std::string(64, 'a')), "64-digit SHA-256 hex is accepted");
+    require(!pad2update::isSha256Hex(std::string(63, 'a')), "short SHA-256 is rejected");
+    require(!pad2update::isSha256Hex(std::string(63, 'a') + "g"), "non-hex SHA-256 is rejected");
+
+    const auto hashPath = std::filesystem::temp_directory_path() /
+        (L"Pad2SystemCoreTests-" + std::to_wstring(GetCurrentProcessId()) + L".tmp");
+    {
+        std::ofstream hashFile(hashPath, std::ios::binary | std::ios::trunc);
+        hashFile << "abc";
+        require(hashFile.good(), "SHA-256 test fixture is written");
+    }
+    std::string calculatedHash;
+    require(pad2update::sha256File(hashPath, calculatedHash), "SHA-256 file hashing succeeds");
+    require(calculatedHash == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+            "SHA-256 matches the published abc test vector");
+    std::error_code removeError;
+    std::filesystem::remove(hashPath, removeError);
 
     const std::vector<FakeDevice> devices = {{10, "Pad A"}, {20, "Pad B"}, {30, "Pad C"}};
     const int none = -1;
