@@ -54,25 +54,43 @@ inline bool httpGet(const wchar_t* host, const wchar_t* path, std::string& body,
         WinHttpCloseHandle(connection); WinHttpCloseHandle(session);
         error = "Не удалось создать HTTP-запрос"; return false;
     }
-    WinHttpAddRequestHeaders(request, L"Accept: application/vnd.github+json\r\n", -1, WINHTTP_ADDREQ_FLAG_ADD);
+    if (!WinHttpAddRequestHeaders(request, L"Accept: application/vnd.github+json\\r\\n", -1, WINHTTP_ADDREQ_FLAG_ADD)) {
+        WinHttpCloseHandle(request); WinHttpCloseHandle(connection); WinHttpCloseHandle(session);
+        error = "Не удалось настроить HTTP-запрос к GitHub";
+        return false;
+    }
     bool ok = WinHttpSendRequest(request, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0)
            && WinHttpReceiveResponse(request, nullptr);
     DWORD status = 0, statusSize = sizeof(status);
     if (ok) ok = WinHttpQueryHeaders(request, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
                                      WINHTTP_HEADER_NAME_BY_INDEX, &status, &statusSize, WINHTTP_NO_HEADER_INDEX)
               && status >= 200 && status < 300;
+    bool responseTooLarge = false;
     if (ok) {
+        constexpr size_t maxResponseBytes = 4u * 1024u * 1024u;
         for (;;) {
             DWORD available = 0;
-            if (!WinHttpQueryDataAvailable(request, &available) || !available) break;
+            if (!WinHttpQueryDataAvailable(request, &available)) { ok = false; break; }
+            if (!available) break;
+            if (body.size() > maxResponseBytes || available > maxResponseBytes - body.size()) {
+                responseTooLarge = true;
+                ok = false;
+                break;
+            }
             std::vector<char> chunk(available);
             DWORD read = 0;
-            if (!WinHttpReadData(request, chunk.data(), available, &read)) { ok = false; break; }
+            if (!WinHttpReadData(request, chunk.data(), available, &read) || read == 0) {
+                ok = false;
+                break;
+            }
             body.append(chunk.data(), read);
         }
     }
     WinHttpCloseHandle(request); WinHttpCloseHandle(connection); WinHttpCloseHandle(session);
-    if (!ok) error = status ? ("GitHub вернул HTTP " + std::to_string(status)) : "Не удалось получить ответ GitHub";
+    if (!ok) {
+        if (responseTooLarge) error = "Ответ GitHub превышает допустимый размер";
+        else error = status ? ("GitHub вернул HTTP " + std::to_string(status)) : "Не удалось получить полный ответ GitHub";
+    }
     return ok;
 }
 
