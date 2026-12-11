@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.54] - 2026-12-12
+
+### Fixed
+- Run update check and installation work through the managed Worker so shutdown waits for active jobs instead of leaving detached threads accessing application state.
+- Give the folder picker thread shared-owned result state so its completion cannot access destroyed global mutex/string objects during shutdown.
+
+
 ## [0.1.53] - 2026-12-12
 
 ### Added
@@ -13,7 +20,6 @@
 - Report background Worker exceptions in the application log.
 - Handle ViGEm virtual-target allocation failure before calling the driver API.
 - Bound system-command output and enforce timeouts even while a child process continuously writes.
-- Run update check/install jobs on the managed Worker and give the folder picker shared-owned result state to avoid shutdown lifetime races.
 
 ### Fixed
 - Correct the touchpad visualization to read touch state from the assigned player slot.
