@@ -206,28 +206,28 @@ static bool loadSettings(Settings& out, const fs::path& path) {
             else if (k == "hidhide_autohide") s.hhAutoHide = toB(vl);
             else if (k == "hk_enabled") s.hkEnabled = toB(vl);
             else if (k == "hk_sound") s.hkSound = toB(vl);
-            else if (k == "hk_pause_mods") s.hkPauseMods = (int)toF(vl, (float)s.hkPauseMods);
-            else if (k == "hk_pause_vk") s.hkPauseVk = (int)toF(vl, (float)s.hkPauseVk);
-            else if (k == "hk_emu_mods") s.hkEmuMods = (int)toF(vl, (float)s.hkEmuMods);
-            else if (k == "hk_emu_vk") s.hkEmuVk = (int)toF(vl, (float)s.hkEmuVk);
+            else if (k == "hk_pause_mods") s.hkPauseMods = pad2::config::parseInteger(vl, s.hkPauseMods);
+            else if (k == "hk_pause_vk") s.hkPauseVk = pad2::config::parseInteger(vl, s.hkPauseVk);
+            else if (k == "hk_emu_mods") s.hkEmuMods = pad2::config::parseInteger(vl, s.hkEmuMods);
+            else if (k == "hk_emu_vk") s.hkEmuVk = pad2::config::parseInteger(vl, s.hkEmuVk);
             else if (k == "low_latency") s.lowLatency = toB(vl);
-            else if (k == "pad_view") s.padView = (int)toF(vl, (float)s.padView);
+            else if (k == "pad_view") s.padView = pad2::config::parseInteger(vl, s.padView);
             else if (k == "pad_hide_inactive") s.padHideInactive = toB(vl);
             else if (k == "padoff_enable") s.padOffEnable = toB(vl);
-            else if (k == "padoff_mask") s.padOffMask = (int)toF(vl, (float)s.padOffMask);
-            else if (k == "padoff_hold_ms") s.padOffHoldMs = (int)toF(vl, (float)s.padOffHoldMs);
-            else if (k == "poll_hz") s.pollHz = (int)toF(vl, (float)s.pollHz);
+            else if (k == "padoff_mask") s.padOffMask = pad2::config::parseInteger(vl, s.padOffMask);
+            else if (k == "padoff_hold_ms") s.padOffHoldMs = pad2::config::parseInteger(vl, s.padOffHoldMs);
+            else if (k == "poll_hz") s.pollHz = pad2::config::parseInteger(vl, s.pollHz);
             else if (k == "deps_check") s.depsCheckOnStart = toB(vl);
             else if (k == "deps_autoinstall") s.depsAutoInstall = toB(vl);
             else if (k == "deps_dir") s.depsDir = v;
             else if (k == "device") s.device = v;
             else if (k == "device2") s.device2 = v;
-            else if (k == "pad_count") s.padCount = (int)toF(vl, (float)s.padCount);
+            else if (k == "pad_count") s.padCount = pad2::config::parseInteger(vl, s.padCount);
         } else if (section == "buttons") {
             int from = btnByKey(k), to = btnByKey(vl);
             if (from >= 0 && to >= 0) s.map[from] = to;
         } else if (section == "lightbar") {
-            if (k == "mode") s.ledMode = std::clamp((int)toF(vl, (float)s.ledMode), 0, 4);
+            if (k == "mode") s.ledMode = std::clamp(pad2::config::parseInteger(vl, s.ledMode), 0, 4);
             else if (k == "red") s.ledColor[0] = toF(vl, s.ledColor[0]);
             else if (k == "green") s.ledColor[1] = toF(vl, s.ledColor[1]);
             else if (k == "blue") s.ledColor[2] = toF(vl, s.ledColor[2]);

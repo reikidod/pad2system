@@ -54,6 +54,12 @@ int main() {
     require(near(pad2::config::parseFiniteFloat("1.25junk", 7.0f), 7.0f), "trailing junk is rejected");
     require(near(pad2::config::parseFiniteFloat("", 7.0f), 7.0f), "empty setting falls back");
 
+
+    require(pad2::config::parseInteger("123", 7) == 123, "integer setting is parsed");
+    require(pad2::config::parseInteger("2147483648", 7) == 7, "integer overflow is rejected");
+    require(pad2::config::parseInteger("-2147483649", 7) == 7, "integer underflow is rejected");
+    require(pad2::config::parseInteger("12.5", 7) == 7, "fractional integer setting is rejected");
+
     const std::vector<FakeDevice> devices = {{10, "Pad A"}, {20, "Pad B"}, {30, "Pad C"}};
     const int none = -1;
 
