@@ -19,7 +19,7 @@ void require(bool condition, const char* message) {
         std::exit(1);
     }
 }
-bool near(float a, float b, float epsilon = 0.0001f) {
+bool approxEqual(float a, float b, float epsilon = 0.0001f) {
     return std::fabs(a - b) <= epsilon;
 }
 struct FakeDevice {
@@ -32,29 +32,29 @@ int main() {
     using pad2::input::normalizeAxis;
     using pad2::input::applyRadialDeadzone;
 
-    require(near(normalizeAxis(INT16_MIN), -1.0f), "minimum axis maps to -1");
-    require(near(normalizeAxis(INT16_MAX), 1.0f), "maximum axis maps to +1");
-    require(near(normalizeAxis(0), 0.0f), "zero axis maps to zero");
+    require(approxEqual(normalizeAxis(INT16_MIN), -1.0f), "minimum axis maps to -1");
+    require(approxEqual(normalizeAxis(INT16_MAX), 1.0f), "maximum axis maps to +1");
+    require(approxEqual(normalizeAxis(0), 0.0f), "zero axis maps to zero");
 
     float x = 0.1f, y = 0.0f;
     applyRadialDeadzone(x, y, 0.2f);
-    require(near(x, 0.0f) && near(y, 0.0f), "inside deadzone maps to zero");
+    require(approxEqual(x, 0.0f) && approxEqual(y, 0.0f), "inside deadzone maps to zero");
 
     x = 0.6f; y = 0.0f;
     applyRadialDeadzone(x, y, 0.2f);
-    require(near(x, 0.5f) && near(y, 0.0f), "deadzone rescales axis magnitude");
+    require(approxEqual(x, 0.5f) && approxEqual(y, 0.0f), "deadzone rescales axis magnitude");
 
     x = 0.8f; y = 0.8f;
     applyRadialDeadzone(x, y, 0.2f);
-    require(near(std::sqrt(x*x + y*y), 1.0f), "diagonal output is clamped to unit radius");
-    require(near(x, y), "radial transform preserves direction");
+    require(approxEqual(std::sqrt(x*x + y*y), 1.0f), "diagonal output is clamped to unit radius");
+    require(approxEqual(x, y), "radial transform preserves direction");
 
-    require(near(pad2::config::parseFiniteFloat("1.25", 7.0f), 1.25f), "finite numeric setting is parsed");
-    require(near(pad2::config::parseFiniteFloat("nan", 7.0f), 7.0f), "NaN setting falls back");
-    require(near(pad2::config::parseFiniteFloat("inf", 7.0f), 7.0f), "positive infinity falls back");
-    require(near(pad2::config::parseFiniteFloat("-inf", 7.0f), 7.0f), "negative infinity falls back");
-    require(near(pad2::config::parseFiniteFloat("1.25junk", 7.0f), 7.0f), "trailing junk is rejected");
-    require(near(pad2::config::parseFiniteFloat("", 7.0f), 7.0f), "empty setting falls back");
+    require(approxEqual(pad2::config::parseFiniteFloat("1.25", 7.0f), 1.25f), "finite numeric setting is parsed");
+    require(approxEqual(pad2::config::parseFiniteFloat("nan", 7.0f), 7.0f), "NaN setting falls back");
+    require(approxEqual(pad2::config::parseFiniteFloat("inf", 7.0f), 7.0f), "positive infinity falls back");
+    require(approxEqual(pad2::config::parseFiniteFloat("-inf", 7.0f), 7.0f), "negative infinity falls back");
+    require(approxEqual(pad2::config::parseFiniteFloat("1.25junk", 7.0f), 7.0f), "trailing junk is rejected");
+    require(approxEqual(pad2::config::parseFiniteFloat("", 7.0f), 7.0f), "empty setting falls back");
 
 
     require(pad2::config::parseInteger("123", 7) == 123, "integer setting is parsed");

@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.1.53] - 2026-12-12
+
+### Added
+- Add CTest regression coverage for controller axis normalization, radial deadzones, two-slot device assignment, numeric configuration parsing and updater SHA-256 hashing.
+
+### Changed
+- Validate numeric settings as finite floats and bounded integers before applying them.
+- Save settings through a per-process temporary file and atomic replacement; retain dirty state and retry after write failures.
+- Verify portable update archives against the SHA-256 digest published in GitHub Release metadata before extraction or replacement.
+- Bound GitHub updater metadata responses and treat interrupted or failed reads as errors.
+- Report background Worker exceptions in the application log.
+- Handle ViGEm virtual-target allocation failure before calling the driver API.
+
+### Fixed
+- Correct the touchpad visualization to read touch state from the assigned player slot.
+- Fix the DualSense touchpad visualization compile regression that blocked the previous v0.1.52 CI build.
+
+
 All notable changes are documented here. The project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [0.1.52] - 2026-12-11

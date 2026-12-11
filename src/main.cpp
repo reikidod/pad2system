@@ -575,6 +575,12 @@ struct Emu {
             return buf;
         }
         target = asDs4 ? vigem_target_ds4_alloc() : vigem_target_x360_alloc();
+        if (!target) {
+            vigem_disconnect(client);
+            vigem_free(client);
+            client = nullptr;
+            return "Не удалось выделить память для виртуального геймпада.";
+        }
         err = vigem_target_add(client, target);
         if (!VIGEM_SUCCESS(err)) {
             vigem_target_free(target);
