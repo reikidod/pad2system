@@ -3696,6 +3696,7 @@ static bool g_updateInstalling = false;
 static std::string g_updateVersion;
 static std::string g_updateError;
 static std::wstring g_updateUrl;
+static std::string g_updateSha256;
 
 static void checkUpdateAsync() {
     {
@@ -3712,22 +3713,25 @@ static void checkUpdateAsync() {
         g_updateAvailable = result.ok && result.available;
         g_updateVersion = result.version;
         g_updateUrl = result.downloadUrl;
+        g_updateSha256 = result.expectedSha256;
         g_updateError = result.error;
     }).detach();
 }
 
 static bool installUpdateAsync() {
     std::wstring url;
+    std::string expectedSha256;
     {
         std::lock_guard<std::mutex> lock(g_updateMx);
-        if (!g_updateAvailable || g_updateUrl.empty() || g_updateInstalling) return false;
+        if (!g_updateAvailable || g_updateUrl.empty() || !pad2update::isSha256Hex(g_updateSha256) || g_updateInstalling) return false;
         g_updateInstalling = true;
         url = g_updateUrl;
+        expectedSha256 = g_updateSha256;
     }
-    std::thread([url] {
+    std::thread([url, expectedSha256] {
         std::string error;
         fs::path exe = fs::path(selfPath());
-        if (!pad2update::install(url, exe, GetCurrentProcessId(), error)) {
+        if (!pad2update::install(url, expectedSha256, exe, GetCurrentProcessId(), error)) {
             std::lock_guard<std::mutex> lock(g_updateMx);
             g_updateInstalling = false;
             g_updateError = error;

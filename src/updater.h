@@ -2,6 +2,7 @@
 
 #include <windows.h>
 #include <winhttp.h>
+#include <bcrypt.h>
 #include <urlmon.h>
 #include <filesystem>
 #include <fstream>
@@ -9,6 +10,8 @@
 #include <vector>
 #include <algorithm>
 #include <cwctype>
+#include <cctype>
+#include <array>
 
 namespace pad2update {
 namespace fs = std::filesystem;
@@ -18,6 +21,7 @@ struct Result {
     bool available = false;
     std::string version;
     std::wstring downloadUrl;
+    std::string expectedSha256;
     std::string error;
 };
 
@@ -113,6 +117,78 @@ inline bool newer(const std::string& remote, const std::string& current) {
     return false;
 }
 
+inline bool isSha256Hex(const std::string& value) {
+    if (value.size() != 64) return false;
+    for (unsigned char ch : value)
+        if (!((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f') || (ch >= 'A' && ch <= 'F')))
+            return false;
+    return true;
+}
+
+inline bool sha256File(const fs::path& path, std::string& hex) {
+    BCRYPT_ALG_HANDLE algorithm = nullptr;
+    BCRYPT_HASH_HANDLE hash = nullptr;
+    std::vector<UCHAR> hashObject;
+    std::array<char, 64 * 1024> buffer{};
+    bool ok = false;
+
+    try {
+        DWORD objectLength = 0, hashLength = 0, returned = 0;
+        if (!BCRYPT_SUCCESS(BCryptOpenAlgorithmProvider(&algorithm, BCRYPT_SHA256_ALGORITHM, nullptr, 0)))
+            return false;
+        if (!BCRYPT_SUCCESS(BCryptGetProperty(algorithm, BCRYPT_OBJECT_LENGTH,
+                reinterpret_cast<PUCHAR>(&objectLength), sizeof(objectLength), &returned, 0)) ||
+            !BCRYPT_SUCCESS(BCryptGetProperty(algorithm, BCRYPT_HASH_LENGTH,
+                reinterpret_cast<PUCHAR>(&hashLength), sizeof(hashLength), &returned, 0)) ||
+            hashLength != 32) {
+            BCryptCloseAlgorithmProvider(algorithm, 0);
+            return false;
+        }
+
+        hashObject.resize(objectLength);
+        std::array<UCHAR, 32> digest{};
+        if (!BCRYPT_SUCCESS(BCryptCreateHash(algorithm, &hash, hashObject.data(), objectLength, nullptr, 0, 0))) {
+            BCryptCloseAlgorithmProvider(algorithm, 0);
+            return false;
+        }
+
+        std::ifstream file(path, std::ios::binary);
+        if (!file) {
+            BCryptDestroyHash(hash);
+            BCryptCloseAlgorithmProvider(algorithm, 0);
+            return false;
+        }
+
+        while (file) {
+            file.read(buffer.data(), static_cast<std::streamsize>(buffer.size()));
+            const std::streamsize count = file.gcount();
+            if (count > 0 && !BCRYPT_SUCCESS(BCryptHashData(hash,
+                    reinterpret_cast<PUCHAR>(buffer.data()), static_cast<ULONG>(count), 0))) {
+                file.setstate(std::ios::badbit);
+                break;
+            }
+        }
+
+        if (!file.bad() && BCRYPT_SUCCESS(BCryptFinishHash(hash, digest.data(),
+                static_cast<ULONG>(digest.size()), 0))) {
+            static constexpr char digits[] = "0123456789abcdef";
+            hex.clear();
+            hex.reserve(64);
+            for (UCHAR byte : digest) {
+                hex.push_back(digits[byte >> 4]);
+                hex.push_back(digits[byte & 0x0F]);
+            }
+            ok = true;
+        }
+    } catch (...) {
+        ok = false;
+    }
+
+    if (hash) BCryptDestroyHash(hash);
+    if (algorithm) BCryptCloseAlgorithmProvider(algorithm, 0);
+    return ok;
+}
+
 inline Result check(const std::string& currentVersion) {
     Result r;
     std::string json;
@@ -127,23 +203,49 @@ inline Result check(const std::string& currentVersion) {
         return r;
     }
     const size_t url = json.find("\"browser_download_url\"", name);
-    if (url == std::string::npos) { r.error = "Не найдена ссылка на архив обновления"; return r; }
+    const size_t digestPos = json.find("\"digest\"", name);
+    if (url == std::string::npos || digestPos == std::string::npos) {
+        r.error = "В релизе отсутствует ссылка или SHA-256 архива обновления";
+        return r;
+    }
     std::string link = jsonStringAfter(json, url, "browser_download_url");
-    if (link.empty()) { r.error = "Не удалось прочитать ссылку на обновление"; return r; }
+    const std::string digest = jsonStringAfter(json, digestPos, "digest");
+    const std::string requiredPrefix = "https://github.com/reikidod/pad2system/releases/download/";
+    if (link.rfind(requiredPrefix, 0) != 0) {
+        r.error = "Ссылка на обновление не принадлежит официальному GitHub Releases";
+        return r;
+    }
+    if (digest.rfind("sha256:", 0) != 0 || !isSha256Hex(digest.substr(7))) {
+        r.error = "GitHub не предоставил корректную SHA-256 контрольную сумму";
+        return r;
+    }
     r.downloadUrl = widen(link);
+    r.expectedSha256 = digest.substr(7);
+    std::transform(r.expectedSha256.begin(), r.expectedSha256.end(), r.expectedSha256.begin(),
+        [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
     r.available = newer(r.version, currentVersion);
     r.ok = true;
     return r;
 }
 
-inline bool install(const std::wstring& downloadUrl, const fs::path& exePath, DWORD processId, std::string& error) {
+inline bool install(const std::wstring& downloadUrl, const std::string& expectedSha256, const fs::path& exePath, DWORD processId, std::string& error) {
     const fs::path temp = fs::temp_directory_path() / L"Pad2SystemUpdate";
     std::error_code ec;
     fs::create_directories(temp, ec);
     const fs::path archive = temp / L"Pad2System-win-x64.zip";
     const fs::path script = temp / L"apply-update.ps1";
+    if (!isSha256Hex(expectedSha256)) {
+        error = "Отсутствует корректная SHA-256 контрольная сумма обновления";
+        return false;
+    }
     if (URLDownloadToFileW(nullptr, downloadUrl.c_str(), archive.c_str(), 0, nullptr) != S_OK) {
         error = "Не удалось скачать архив обновления";
+        return false;
+    }
+    std::string actualSha256;
+    if (!sha256File(archive, actualSha256) || actualSha256 != expectedSha256) {
+        DeleteFileW(archive.c_str());
+        error = "SHA-256 архива обновления не совпадает. Установка отменена";
         return false;
     }
 
