@@ -20,6 +20,8 @@
 #include "imgui_impl_sdl2.h"
 #include "imgui_impl_sdlrenderer2.h"
 #include "ui_widgets.h"
+#include "controller_math.h"
+#include "slot_assignment.h"
 
 #include <algorithm>
 #include <atomic>
@@ -357,15 +359,11 @@ static bool physicalButtonDown(SDL_GameController* gc, SDL_GameControllerButton 
     return SDL_GameControllerGetButton(gc, button) != 0;
 }
 
-static float norm(Sint16 v) { return v < 0 ? v / 32768.0f : v / 32767.0f; }
+static float norm(Sint16 v) { return pad2::input::normalizeAxis(v); }
 
-// радиальная мёртвая зона с перемасштабированием
+// Радиальная мёртвая зона вынесена в чистую функцию для регрессионных тестов.
 static void radial(float& x, float& y, float dz) {
-    float m = std::sqrt(x * x + y * y);
-    if (m < dz || m < 0.0001f) { x = 0; y = 0; return; }
-    float k = std::min(1.0f, (m - dz) / (1.0f - dz)) / m;
-    x *= k;
-    y *= k;
+    pad2::input::applyRadialDeadzone(x, y, dz);
 }
 
 static PadState readPad(SDL_GameController* gc, const Settings& s) {
@@ -740,25 +738,14 @@ static Dev* activeDev() { return devOf(g.view); }            // его физи�
 static int slotCount() { return g.s.padCount >= 2 ? 2 : 1; }
 static bool emuRunning() { return g.slot[0].emu.running || g.slot[1].emu.running; }
 
-static bool devAssigned(SDL_JoystickID id) {
-    for (auto& sl : g.slot)
-        if (sl.devId == id) return true;
-    return false;
-}
-
 // Свободные геймпады раздаём свободным слотам: сначала по запомненному имени, затем по порядку подключения
 static void assignSlots() {
-    const std::string* want[2] = {&g.s.device, &g.s.device2};
-    for (int i = 0; i < slotCount(); ++i) {
-        if (devOf(i)) continue;
-        for (auto& d : g.devs)
-            if (!devAssigned(d.id) && !want[i]->empty() && d.name == *want[i]) { g.slot[i].devId = d.id; break; }
-    }
-    for (int i = 0; i < slotCount(); ++i) {
-        if (devOf(i)) continue;
-        for (auto& d : g.devs)
-            if (!devAssigned(d.id)) { g.slot[i].devId = d.id; break; }
-    }
+    const std::array<SDL_JoystickID, 2> current = {g.slot[0].devId, g.slot[1].devId};
+    const std::array<std::string, 2> preferred = {g.s.device, g.s.device2};
+    const auto assigned = pad2::assignAvailableDevices(
+        g.devs, current, preferred, slotCount(), static_cast<SDL_JoystickID>(-1));
+    g.slot[0].devId = assigned[0];
+    g.slot[1].devId = assigned[1];
 }
 
 // Пользователь выбрал геймпад для игрока: если он уже занят другим игроком — меняем местами

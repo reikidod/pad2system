@@ -60,14 +60,8 @@ jobs:
           & $env:CPPCHECK_EXE --version
           & $env:CPPCHECK_EXE --enable=warning --error-exitcode=1 --inline-suppr --suppress=missingIncludeSystem --suppress=missingInclude --language=c++ --std=c++17 -I src src/main.cpp src/ui_widgets.h
 
-      - name: Run tests when a test suite exists
-        shell: pwsh
-        run: |
-          if (Test-Path tests/CMakeLists.txt) {
-            ctest --test-dir build -C Release --output-on-failure
-          } else {
-            Write-Host "No automated test suite is configured; test step skipped."
-          }
+      - name: Run regression tests
+        run: ctest --test-dir build -C Release --output-on-failure
 
       - name: Build Setup.exe and portable ZIP
         shell: pwsh

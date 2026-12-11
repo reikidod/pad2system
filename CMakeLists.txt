@@ -138,3 +138,12 @@ set_target_properties(Pad2System PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}/out"
     RUNTIME_OUTPUT_DIRECTORY_DEBUG "${CMAKE_BINARY_DIR}/out"
 )
+
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(Pad2SystemCoreTests tests/core_tests.cpp)
+    target_include_directories(Pad2SystemCoreTests PRIVATE src)
+    target_compile_options(Pad2SystemCoreTests PRIVATE /utf-8 /W4 /permissive-)
+    add_test(NAME Pad2SystemCoreTests COMMAND Pad2SystemCoreTests)
+endif()

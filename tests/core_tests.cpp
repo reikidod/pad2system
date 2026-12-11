@@ -1,0 +1,89 @@
+#include "controller_math.h"
+#include "slot_assignment.h"
+
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <iostream>
+#include <string>
+#include <vector>
+
+namespace {
+void require(bool condition, const char* message) {
+    if (!condition) {
+        std::cerr << "FAILED: " << message << '\n';
+        std::exit(1);
+    }
+}
+bool near(float a, float b, float epsilon = 0.0001f) {
+    return std::fabs(a - b) <= epsilon;
+}
+struct FakeDevice {
+    int id;
+    std::string name;
+};
+}
+
+int main() {
+    using pad2::input::normalizeAxis;
+    using pad2::input::applyRadialDeadzone;
+
+    require(near(normalizeAxis(INT16_MIN), -1.0f), "minimum axis maps to -1");
+    require(near(normalizeAxis(INT16_MAX), 1.0f), "maximum axis maps to +1");
+    require(near(normalizeAxis(0), 0.0f), "zero axis maps to zero");
+
+    float x = 0.1f, y = 0.0f;
+    applyRadialDeadzone(x, y, 0.2f);
+    require(near(x, 0.0f) && near(y, 0.0f), "inside deadzone maps to zero");
+
+    x = 0.6f; y = 0.0f;
+    applyRadialDeadzone(x, y, 0.2f);
+    require(near(x, 0.5f) && near(y, 0.0f), "deadzone rescales axis magnitude");
+
+    x = 0.8f; y = 0.8f;
+    applyRadialDeadzone(x, y, 0.2f);
+    require(near(std::sqrt(x*x + y*y), 1.0f), "diagonal output is clamped to unit radius");
+    require(near(x, y), "radial transform preserves direction");
+
+    const std::vector<FakeDevice> devices = {{10, "Pad A"}, {20, "Pad B"}, {30, "Pad C"}};
+    const int none = -1;
+
+    auto assigned = pad2::assignAvailableDevices(
+        devices, std::array<int, 2>{none, none},
+        std::array<std::string, 2>{"Pad B", "Pad A"}, 2, none);
+    require(assigned[0] == 20 && assigned[1] == 10, "preferred names are assigned independently");
+
+    assigned = pad2::assignAvailableDevices(
+        devices, std::array<int, 2>{10, 20},
+        std::array<std::string, 2>{"Pad B", "Pad A"}, 2, none);
+    require(assigned[0] == 10 && assigned[1] == 20, "valid manual assignments are preserved");
+
+    assigned = pad2::assignAvailableDevices(
+        devices, std::array<int, 2>{999, 20},
+        std::array<std::string, 2>{"", ""}, 2, none);
+    require(assigned[0] == 10 && assigned[1] == 20, "stale device ID is recovered without stealing slot two");
+
+    assigned = pad2::assignAvailableDevices(
+        devices, std::array<int, 2>{none, 20},
+        std::array<std::string, 2>{"Pad C", "Pad B"}, 1, none);
+    require(assigned[0] == 30 && assigned[1] == 20, "single-player mode preserves inactive slot");
+
+    assigned = pad2::assignAvailableDevices(
+        devices, std::array<int, 2>{none, none},
+        std::array<std::string, 2>{"", ""}, 2, none);
+    require(assigned[0] == 10 && assigned[1] == 20, "fallback follows device discovery order");
+
+    assigned = pad2::assignAvailableDevices(
+        devices, std::array<int, 2>{none, none},
+        std::array<std::string, 2>{"Pad A", "Pad A"}, 2, none);
+    require(assigned[0] == 10 && assigned[1] == 20, "two slots never receive the same physical device");
+
+    assigned = pad2::assignAvailableDevices(
+        std::vector<FakeDevice>{}, std::array<int, 2>{none, none},
+        std::array<std::string, 2>{"Pad A", "Pad B"}, 2, none);
+    require(assigned[0] == none && assigned[1] == none, "empty device list leaves both slots unassigned");
+
+    std::cout << "Pad2System core tests passed\n";
+    return 0;
+}
