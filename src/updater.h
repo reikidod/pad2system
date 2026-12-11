@@ -54,7 +54,7 @@ inline bool httpGet(const wchar_t* host, const wchar_t* path, std::string& body,
         WinHttpCloseHandle(connection); WinHttpCloseHandle(session);
         error = "Не удалось создать HTTP-запрос"; return false;
     }
-    if (!WinHttpAddRequestHeaders(request, L"Accept: application/vnd.github+json\\r\\n", -1, WINHTTP_ADDREQ_FLAG_ADD)) {
+    if (!WinHttpAddRequestHeaders(request, L"Accept: application/vnd.github+json\r\n", -1, WINHTTP_ADDREQ_FLAG_ADD)) {
         WinHttpCloseHandle(request); WinHttpCloseHandle(connection); WinHttpCloseHandle(session);
         error = "Не удалось настроить HTTP-запрос к GitHub";
         return false;
