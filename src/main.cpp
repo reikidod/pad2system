@@ -23,8 +23,13 @@
 #include "controller_math.h"
 #include "slot_assignment.h"
 #include "config_values.h"
+#include "controller_state.h"
+#include "controller_reports.h"
+#include "poll_scheduler.h"
+#include "performance_metrics.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cctype>
 #include <cmath>
@@ -323,35 +328,14 @@ static bool saveSettings(const Settings& s, const fs::path& path) {
 //  Состояние геймпада и его обработка
 // =====================================================================
 
-struct PadState {
-    bool raw[SDL_CONTROLLER_BUTTON_MAX] = {}; // физические кнопки
-    bool btn[SDL_CONTROLLER_BUTTON_MAX] = {}; // кнопки после переназначения
-    float plx = 0, ply = 0, prx = 0, pry = 0; // стики до мёртвой зоны (вверх = минус)
-    float lx = 0, ly = 0, rx = 0, ry = 0;     // стики после обработки
-    float lt = 0, rt = 0;                     // триггеры 0..1
-};
+
 
 // SDL2 HIDAPI reports the DualSense-specific controls as raw joystick buttons
 // 16..20, outside the standard GameController mapping. Normalize them to the
 // public SDL button slots so remapping, live status and pad-off shortcuts work.
-static bool physicalButtonDown(SDL_GameController* gc, SDL_GameControllerButton button) {
-    if (SDL_GameControllerGetType(gc) == SDL_CONTROLLER_TYPE_PS5) {
-        int rawButton = -1;
-        switch (button) {
-            case SDL_CONTROLLER_BUTTON_TOUCHPAD: rawButton = 16; break; // PS5 touchpad click
-            case SDL_CONTROLLER_BUTTON_PADDLE1:  rawButton = 17; break; // left function
-            case SDL_CONTROLLER_BUTTON_PADDLE2:  rawButton = 18; break; // right function
-            case SDL_CONTROLLER_BUTTON_PADDLE3:  rawButton = 19; break; // left Edge paddle
-            case SDL_CONTROLLER_BUTTON_PADDLE4:  rawButton = 20; break; // right Edge paddle
-            default: break;
-        }
-        if (rawButton >= 0) {
-            SDL_Joystick* joystick = SDL_GameControllerGetJoystick(gc);
-            return rawButton < SDL_JoystickNumButtons(joystick) &&
-                   SDL_JoystickGetButton(joystick, rawButton) != 0;
-        }
-    }
-    return SDL_GameControllerGetButton(gc, button) != 0;
+static bool physicalButtonDown(SDL_GameController* gc,SDL_GameControllerButton button,bool isPs5,SDL_Joystick* joystick,int rawButtonCount){
+ if(isPs5){int rawButton=-1;switch(button){case SDL_CONTROLLER_BUTTON_TOUCHPAD:rawButton=16;break;case SDL_CONTROLLER_BUTTON_PADDLE1:rawButton=17;break;case SDL_CONTROLLER_BUTTON_PADDLE2:rawButton=18;break;case SDL_CONTROLLER_BUTTON_PADDLE3:rawButton=19;break;case SDL_CONTROLLER_BUTTON_PADDLE4:rawButton=20;break;default:break;}if(rawButton>=0)return rawButton<rawButtonCount&&SDL_JoystickGetButton(joystick,rawButton)!=0;}
+ return SDL_GameControllerGetButton(gc,button)!=0;
 }
 
 static float norm(Sint16 v) { return pad2::input::normalizeAxis(v); }
@@ -361,16 +345,20 @@ static void radial(float& x, float& y, float dz) {
     pad2::input::applyRadialDeadzone(x, y, dz);
 }
 
-static PadState readPad(SDL_GameController* gc, const Settings& s) {
+static PadState readPad(SDL_GameController* gc,const Settings& s,bool readAxes=true){
     PadState st;
-    for (int i = 0; i < SDL_CONTROLLER_BUTTON_MAX; ++i)
-        st.raw[i] = physicalButtonDown(gc, (SDL_GameControllerButton)i);
+    SDL_Joystick* joystick=SDL_GameControllerGetJoystick(gc);
+    const bool isPs5=SDL_GameControllerGetType(gc)==SDL_CONTROLLER_TYPE_PS5;
+    const int rawButtonCount=isPs5?SDL_JoystickNumButtons(joystick):0;
+    for(int i=0;i<SDL_CONTROLLER_BUTTON_MAX;++i)
+        st.raw[i]=physicalButtonDown(gc,(SDL_GameControllerButton)i,isPs5,joystick,rawButtonCount);
     // если тачпад работает как мышь, его нажатие в Steam не передаём
     const bool tpAsMouse = s.touchMouse && s.touchClickMouse;
-    for (int i = 0; i < SDL_CONTROLLER_BUTTON_MAX; ++i)
-        if (st.raw[i] && !(tpAsMouse && i == SDL_CONTROLLER_BUTTON_TOUCHPAD)) st.btn[s.map[i]] = true;
+    for(int i=0;i<SDL_CONTROLLER_BUTTON_MAX;++i)
+        if(st.raw[i]&&!(tpAsMouse&&i==SDL_CONTROLLER_BUTTON_TOUCHPAD))st.btn[s.map[i]]=true;
+    if(!readAxes)return st;
 
-    float lx = norm(SDL_GameControllerGetAxis(gc, SDL_CONTROLLER_AXIS_LEFTX));
+    float lx=norm(SDL_GameControllerGetAxis(gc, SDL_CONTROLLER_AXIS_LEFTX));
     float ly = norm(SDL_GameControllerGetAxis(gc, SDL_CONTROLLER_AXIS_LEFTY));
     float rx = norm(SDL_GameControllerGetAxis(gc, SDL_CONTROLLER_AXIS_RIGHTX));
     float ry = norm(SDL_GameControllerGetAxis(gc, SDL_CONTROLLER_AXIS_RIGHTY));
@@ -432,126 +420,14 @@ static VOID CALLBACK onDs4Notify(PVIGEM_CLIENT, PVIGEM_TARGET target, UCHAR larg
     fx->ledFromGame = true;
 }
 
-static XUSB_REPORT toX360(const PadState& s) {
-    XUSB_REPORT r{};
-    auto set = [&](SDL_GameControllerButton b, USHORT flag) { if (s.btn[b]) r.wButtons |= flag; };
-    set(SDL_CONTROLLER_BUTTON_A, XUSB_GAMEPAD_A);
-    set(SDL_CONTROLLER_BUTTON_B, XUSB_GAMEPAD_B);
-    set(SDL_CONTROLLER_BUTTON_X, XUSB_GAMEPAD_X);
-    set(SDL_CONTROLLER_BUTTON_Y, XUSB_GAMEPAD_Y);
-    set(SDL_CONTROLLER_BUTTON_BACK, XUSB_GAMEPAD_BACK);
-    set(SDL_CONTROLLER_BUTTON_START, XUSB_GAMEPAD_START);
-    set(SDL_CONTROLLER_BUTTON_GUIDE, XUSB_GAMEPAD_GUIDE);
-    set(SDL_CONTROLLER_BUTTON_LEFTSTICK, XUSB_GAMEPAD_LEFT_THUMB);
-    set(SDL_CONTROLLER_BUTTON_RIGHTSTICK, XUSB_GAMEPAD_RIGHT_THUMB);
-    set(SDL_CONTROLLER_BUTTON_LEFTSHOULDER, XUSB_GAMEPAD_LEFT_SHOULDER);
-    set(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, XUSB_GAMEPAD_RIGHT_SHOULDER);
-    set(SDL_CONTROLLER_BUTTON_DPAD_UP, XUSB_GAMEPAD_DPAD_UP);
-    set(SDL_CONTROLLER_BUTTON_DPAD_DOWN, XUSB_GAMEPAD_DPAD_DOWN);
-    set(SDL_CONTROLLER_BUTTON_DPAD_LEFT, XUSB_GAMEPAD_DPAD_LEFT);
-    set(SDL_CONTROLLER_BUTTON_DPAD_RIGHT, XUSB_GAMEPAD_DPAD_RIGHT);
-
-    auto axis = [](float v) { return (SHORT)std::lround(std::clamp(v, -1.f, 1.f) * 32767.f); };
-    r.sThumbLX = axis(s.lx);
-    r.sThumbLY = axis(-s.ly); // в XInput вверх = плюс
-    r.sThumbRX = axis(s.rx);
-    r.sThumbRY = axis(-s.ry);
-    r.bLeftTrigger = (BYTE)std::lround(std::clamp(s.lt, 0.f, 1.f) * 255.f);
-    r.bRightTrigger = (BYTE)std::lround(std::clamp(s.rt, 0.f, 1.f) * 255.f);
-    return r;
-}
-
-static DS4_REPORT toDs4(const PadState& s) {
-    DS4_REPORT r;
-    std::memset(&r, 0, sizeof r);
-    DS4_REPORT_INIT(&r);
-    auto set = [&](SDL_GameControllerButton b, USHORT flag) { if (s.btn[b]) r.wButtons |= flag; };
-    set(SDL_CONTROLLER_BUTTON_A, DS4_BUTTON_CROSS);
-    set(SDL_CONTROLLER_BUTTON_B, DS4_BUTTON_CIRCLE);
-    set(SDL_CONTROLLER_BUTTON_X, DS4_BUTTON_SQUARE);
-    set(SDL_CONTROLLER_BUTTON_Y, DS4_BUTTON_TRIANGLE);
-    set(SDL_CONTROLLER_BUTTON_BACK, DS4_BUTTON_SHARE);
-    set(SDL_CONTROLLER_BUTTON_START, DS4_BUTTON_OPTIONS);
-    set(SDL_CONTROLLER_BUTTON_LEFTSTICK, DS4_BUTTON_THUMB_LEFT);
-    set(SDL_CONTROLLER_BUTTON_RIGHTSTICK, DS4_BUTTON_THUMB_RIGHT);
-    set(SDL_CONTROLLER_BUTTON_LEFTSHOULDER, DS4_BUTTON_SHOULDER_LEFT);
-    set(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, DS4_BUTTON_SHOULDER_RIGHT);
-    if (s.btn[SDL_CONTROLLER_BUTTON_GUIDE]) r.bSpecial |= DS4_SPECIAL_BUTTON_PS;
-    if (s.btn[SDL_CONTROLLER_BUTTON_TOUCHPAD]) r.bSpecial |= DS4_SPECIAL_BUTTON_TOUCHPAD;
-
-    bool u = s.btn[SDL_CONTROLLER_BUTTON_DPAD_UP], d = s.btn[SDL_CONTROLLER_BUTTON_DPAD_DOWN];
-    bool l = s.btn[SDL_CONTROLLER_BUTTON_DPAD_LEFT], rt = s.btn[SDL_CONTROLLER_BUTTON_DPAD_RIGHT];
-    DS4_DPAD_DIRECTIONS dir = DS4_BUTTON_DPAD_NONE;
-    if (u && rt) dir = DS4_BUTTON_DPAD_NORTHEAST;
-    else if (d && rt) dir = DS4_BUTTON_DPAD_SOUTHEAST;
-    else if (d && l) dir = DS4_BUTTON_DPAD_SOUTHWEST;
-    else if (u && l) dir = DS4_BUTTON_DPAD_NORTHWEST;
-    else if (u) dir = DS4_BUTTON_DPAD_NORTH;
-    else if (rt) dir = DS4_BUTTON_DPAD_EAST;
-    else if (d) dir = DS4_BUTTON_DPAD_SOUTH;
-    else if (l) dir = DS4_BUTTON_DPAD_WEST;
-    DS4_SET_DPAD(&r, dir);
-
-    auto axis = [](float v) { return (BYTE)std::lround((std::clamp(v, -1.f, 1.f) * 0.5f + 0.5f) * 255.f); };
-    r.bThumbLX = axis(s.lx);
-    r.bThumbLY = axis(s.ly);
-    r.bThumbRX = axis(s.rx);
-    r.bThumbRY = axis(s.ry);
-    r.bTriggerL = (BYTE)std::lround(std::clamp(s.lt, 0.f, 1.f) * 255.f);
-    r.bTriggerR = (BYTE)std::lround(std::clamp(s.rt, 0.f, 1.f) * 255.f);
-    return r;
-}
-
 // ---- измерение задержки внутри программы
-struct Perf {
-    // опубликованные значения за последнюю секунду
-    double loopAvg = 0, loopMax = 0, sendAvg = 0, sendMax = 0;
-    int rate = 0;
-    // накопители текущей секунды
-    double loopSum = 0, loopMaxAcc = 0, sendSum = 0, sendMaxAcc = 0;
-    int loopN = 0, sendN = 0;
-    LONGLONG lastTick = 0, winStart = 0;
-};
-static Perf g_perf;
+static const LONGLONG g_qpcFrequency=[] {LARGE_INTEGER f{};QueryPerformanceFrequency(&f);return f.QuadPart;}();
+static pad2::metrics::LoopMetrics g_perf;
+static double qpcMs(LONGLONG ticks){return g_qpcFrequency>0?static_cast<double>(ticks)*1000.0/static_cast<double>(g_qpcFrequency):0.0;}
+static void perfLoopTick(LONGLONG nowTicks){g_perf.onLoopTick(nowTicks,g_qpcFrequency);}
+static void perfSend(double ms){g_perf.onSend(ms);}
 
-static double qpcMs(LONGLONG ticks) {
-    static const double freq = [] {
-        LARGE_INTEGER f;
-        QueryPerformanceFrequency(&f);
-        return (double)f.QuadPart;
-    }();
-    return (double)ticks * 1000.0 / freq;
-}
-
-static void perfLoopTick() {
-    LARGE_INTEGER now;
-    QueryPerformanceCounter(&now);
-    if (g_perf.lastTick) {
-        double dt = qpcMs(now.QuadPart - g_perf.lastTick);
-        g_perf.loopSum += dt;
-        g_perf.loopMaxAcc = std::max(g_perf.loopMaxAcc, dt);
-        ++g_perf.loopN;
-    }
-    g_perf.lastTick = now.QuadPart;
-    if (!g_perf.winStart) g_perf.winStart = now.QuadPart;
-    if (qpcMs(now.QuadPart - g_perf.winStart) >= 1000.0) {
-        Perf& p = g_perf;
-        p.rate = p.loopN;
-        p.loopAvg = p.loopN ? p.loopSum / p.loopN : 0;
-        p.loopMax = p.loopMaxAcc;
-        p.sendAvg = p.sendN ? p.sendSum / p.sendN : 0;
-        p.sendMax = p.sendMaxAcc;
-        p.loopSum = p.loopMaxAcc = p.sendSum = p.sendMaxAcc = 0;
-        p.loopN = p.sendN = 0;
-        p.winStart = now.QuadPart;
-    }
-}
-
-static void perfSend(double ms) {
-    g_perf.sendSum += ms;
-    g_perf.sendMaxAcc = std::max(g_perf.sendMaxAcc, ms);
-    ++g_perf.sendN;
-}
+static void logf(const char* fmt, ...);
 
 struct Emu {
     PVIGEM_CLIENT client = nullptr;
@@ -641,7 +517,7 @@ struct Emu {
         LARGE_INTEGER t0, t1;
         VIGEM_ERROR updateResult = VIGEM_ERROR_NONE;
         if (ds4) {
-            DS4_REPORT rep = toDs4(st);
+            DS4_REPORT rep = pad2::controller::toDs4(st);
             if (haveLast && !heartbeat && std::memcmp(&rep, &lastD, sizeof rep) == 0) return;
             QueryPerformanceCounter(&t0);
             updateResult = vigem_target_ds4_update(client, target, rep);
@@ -657,7 +533,7 @@ struct Emu {
             }
             lastD = rep;
         } else {
-            XUSB_REPORT rep = toX360(st);
+            XUSB_REPORT rep = pad2::controller::toX360(st);
             if (haveLast && !heartbeat && std::memcmp(&rep, &lastX, sizeof rep) == 0) return;
             QueryPerformanceCounter(&t0);
             updateResult = vigem_target_x360_update(client, target, rep);
@@ -2207,36 +2083,20 @@ static void applyPerformance(bool on) {
 
 // Пауза между опросами по выбранной частоте. Точное время следующего опроса считается по счётчику QPC,
 // поэтому частота не «плывёт»; длинную часть ожидания отдаём таймеру, последние доли мс — короткий spin.
-static LONGLONG g_nextTick = 0;
-
-static void loopSleep() {
-    const int hz = g.s.pollHz;
-    if (hz <= 0) {  // без ограничения: цикл не спит
-        YieldProcessor();
-        return;
-    }
-    static LARGE_INTEGER freq = [] { LARGE_INTEGER f; QueryPerformanceFrequency(&f); return f; }();
-    LARGE_INTEGER now;
-    QueryPerformanceCounter(&now);
-    const LONGLONG period = freq.QuadPart / hz;
-    if (g_nextTick == 0 || now.QuadPart - g_nextTick > period * 4) g_nextTick = now.QuadPart;  // после зависания — заново
-    g_nextTick += period;
-    const double waitUs = (double)(g_nextTick - now.QuadPart) * 1e6 / (double)freq.QuadPart;
-    if (waitUs <= 0) return;
-    if (g_timer) {
-        if (waitUs > 400.0) {
-            LARGE_INTEGER due;
-            due.QuadPart = -(LONGLONG)((waitUs - 300.0) * 10.0);  // единицы по 100 нс, остаток дожидаемся spin-ом
-            if (SetWaitableTimer(g_timer, &due, 0, nullptr, nullptr, FALSE)) WaitForSingleObject(g_timer, 100);
-        }
-        for (;;) {
-            QueryPerformanceCounter(&now);
-            if (now.QuadPart >= g_nextTick) break;
-            YieldProcessor();
-        }
-    } else {
-        SDL_Delay((Uint32)std::max(1.0, waitUs / 1000.0));
-    }
+static LONGLONG loopSleep(){
+ static pad2::timing::PollScheduler scheduler;
+ static LARGE_INTEGER frequency=[] {LARGE_INTEGER f{};QueryPerformanceFrequency(&f);return f;}();
+ LARGE_INTEGER now{};QueryPerformanceCounter(&now);
+ const auto plan=scheduler.schedule(now.QuadPart,frequency.QuadPart,g.s.pollHz);
+ if(!plan.limited){YieldProcessor();QueryPerformanceCounter(&now);return now.QuadPart;}
+ if(plan.waitMicroseconds>0.0){
+  if(g_timer){
+   const double timerWaitUs=plan.waitMicroseconds-pad2::timing::PollScheduler::spinWindowMicroseconds;
+   if(timerWaitUs>40.0){LARGE_INTEGER due{};due.QuadPart=-(LONGLONG)(timerWaitUs*10.0);if(SetWaitableTimer(g_timer,&due,0,nullptr,nullptr,FALSE))WaitForSingleObject(g_timer,100);else{SDL_Delay((Uint32)(std::max)(1.0,plan.waitMicroseconds/1000.0));QueryPerformanceCounter(&now);return now.QuadPart;}}
+   for(;;){QueryPerformanceCounter(&now);if(now.QuadPart>=plan.deadlineTicks)break;YieldProcessor();}
+  }else{SDL_Delay((Uint32)(std::max)(1.0,plan.waitMicroseconds/1000.0));QueryPerformanceCounter(&now);}
+ }
+ return now.QuadPart;
 }
 
 // ---- физическое отключение геймпада по Bluetooth (как «Отключить контроллер» в DS4Windows)
@@ -2299,10 +2159,9 @@ static int bitCount(int v) {
 }
 
 // комбинация на самом геймпаде: запись новой и отслеживание удержания
-static void padOffStep(const Dev& d, int idx) {
-    int cur = 0;
-    for (const auto& b : kBtn)
-        if (physicalButtonDown(d.gc, b.btn)) cur |= 1 << (int)b.btn;
+static void padOffStep(const PadState& state,const Dev& d,int idx){
+    int cur=0;
+    for(const auto& b:kBtn)if(state.raw[b.btn])cur|=1<<(int)b.btn;
     static Uint64 sinceArr[2] = {0, 0};
     static bool firedArr[2] = {false, false};
     Uint64& since = sinceArr[idx];
@@ -2338,9 +2197,10 @@ static void padOffStep(const Dev& d, int idx) {
 static void slotTick(int i) {
     Slot& sl = g.slot[i];
     Dev* d = devOf(i);
-    if (d) {
-        padOffStep(*d, i);  // комбинация отключения работает и в паузе
-        const Uint64 batteryNow = SDL_GetTicks64();
+    if(d){
+        sl.st=readPad(d->gc,g.s,!sl.paused); // одна выборка кнопок используется эмуляцией и shortcut-ом
+        padOffStep(sl.st,*d,i);
+        const Uint64 batteryNow=SDL_GetTicks64();
         if (batteryNow - d->batteryAt >= 1000) {
             d->battery = SDL_JoystickCurrentPowerLevel(SDL_GameControllerGetJoystick(d->gc));
             d->batteryAt = batteryNow;
@@ -2356,7 +2216,6 @@ static void slotTick(int i) {
         return;
     }
     sl.sentNeutral = false;
-    sl.st = readPad(d->gc, g.s);
     sl.emu.send(sl.st);
     updateLed(*d, sl);
     updateTouchpad(*d, i);
@@ -2376,7 +2235,6 @@ static void slotTick(int i) {
 
 // один цикл обработки: все игроки
 static void tick() {
-    perfLoopTick();
     pollHotkeys();
     slotTick(0);
     if (slotCount() > 1 || g.slot[1].emu.running) slotTick(1);
@@ -4182,6 +4040,7 @@ int main(int argc, char** argv) {
 
     SetProcessDPIAware();
     timeBeginPeriod(1);  // точный SDL_Delay(1)
+    struct TimerResolutionGuard{HANDLE& timer;~TimerResolutionGuard(){if(timer){CloseHandle(timer);timer=nullptr;}timeEndPeriod(1);}} timerGuard{g_timer};
     g_timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
 
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
@@ -4303,7 +4162,7 @@ int main(int argc, char** argv) {
             ImGui_ImplSDLRenderer2_RenderDrawData(ImGui::GetDrawData(), ren);
             SDL_RenderPresent(ren);
         }
-        loopSleep();
+        perfLoopTick(loopSleep());
     }
 
     SDL_HideWindow(win);

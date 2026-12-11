@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Performance and architecture
+- Reuse one physical button sample per controller poll for remapping and the controller-disconnect shortcut.
+- Reduce the high-resolution timer spin tail from 300 µs to 50 µs and move deadline scheduling/loop metrics into independently tested modules.
+- Separate controller state and XInput/DualShock report conversion from the UI orchestration file.
+- Fix the ViGEm diagnostic logger declaration that previously prevented the Windows build from compiling.
+
 ### Fixed
 - Check ViGEm report-update results, retain the last successful state after failures, retry on the next poll and rate-limit repeated error messages.
 - Publish GitHub Releases only from explicit version-tag pushes; pushes to main now run validation and packaging CI without creating or replacing a release.

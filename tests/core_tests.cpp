@@ -1,4 +1,8 @@
 #include "controller_math.h"
+#include "controller_state.h"
+#include "controller_reports.h"
+#include "poll_scheduler.h"
+#include "performance_metrics.h"
 #include "slot_assignment.h"
 #include "config_values.h"
 #define NOMINMAX
@@ -119,6 +123,36 @@ int main() {
         std::vector<FakeDevice>{}, std::array<int, 2>{none, none},
         std::array<std::string, 2>{"Pad A", "Pad B"}, 2, none);
     require(assigned[0] == none && assigned[1] == none, "empty device list leaves both slots unassigned");
+
+    pad2::timing::PollScheduler scheduler;
+    auto plan=scheduler.schedule(1000000,10000000,1000);
+    require(plan.limited&&plan.deadlineTicks==1010000&&approxEqual((float)plan.waitMicroseconds,1000.0f),"1000 Hz scheduler produces a 1 ms deadline");
+    plan=scheduler.schedule(1010000,10000000,1000);
+    require(plan.deadlineTicks==1020000,"scheduler advances from the previous deadline without drift");
+    plan=scheduler.schedule(1080000,10000000,1000);
+    require(plan.deadlineTicks==1090000,"scheduler resynchronizes after a long stall");
+    plan=scheduler.schedule(1080000,10000000,8000);
+    require(plan.deadlineTicks==1081250&&approxEqual((float)plan.waitMicroseconds,125.0f),"8000 Hz scheduler calculates a 125 microsecond period");
+    plan=scheduler.schedule(1080000,10000000,0);
+    require(!plan.limited,"zero poll rate disables pacing without stale deadlines");
+
+    pad2::metrics::LoopMetrics metrics;
+    metrics.onSend(0.25);metrics.onSend(0.50);
+    for(std::int64_t t=100;t<=1100;++t)metrics.onLoopTick(t,1000);
+    require(metrics.rate==1000&&approxEqual((float)metrics.loopAvg,1.0f),"loop metrics publish the expected 1000 Hz average");
+    require(approxEqual((float)metrics.sendAvg,0.375f)&&approxEqual((float)metrics.sendMax,0.50f),"send metrics publish average and maximum duration");
+
+    PadState reportState{};
+    reportState.btn[SDL_CONTROLLER_BUTTON_A]=true;
+    reportState.btn[SDL_CONTROLLER_BUTTON_DPAD_UP]=true;
+    reportState.btn[SDL_CONTROLLER_BUTTON_DPAD_RIGHT]=true;
+    reportState.lx=1.0f;reportState.ly=-1.0f;reportState.lt=1.0f;
+    const XUSB_REPORT x360=pad2::controller::toX360(reportState);
+    require((x360.wButtons&XUSB_GAMEPAD_A)!=0,"XInput report preserves the A button");
+    require(x360.sThumbLX==32767&&x360.sThumbLY==32767&&x360.bLeftTrigger==255,"XInput report converts axes and triggers");
+    const DS4_REPORT ds4=pad2::controller::toDs4(reportState);
+    require((ds4.wButtons&DS4_BUTTON_CROSS)!=0,"DualShock report maps A to Cross");
+    require(ds4.bThumbLX==255&&ds4.bThumbLY==0&&ds4.bTriggerL==255,"DualShock report converts axes and triggers");
 
     std::cout << "Pad2System core tests passed\n";
     return 0;
