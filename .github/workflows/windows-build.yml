@@ -167,7 +167,7 @@ jobs:
   release:
     name: publish-release
     needs: build
-    if: github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main')
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: windows-2022
     permissions:
       contents: write
@@ -181,14 +181,67 @@ jobs:
         id: release_meta
         shell: pwsh
         run: |
-          if ($env:GITHUB_REF -like 'refs/tags/v*') {
-            $tag = $env:GITHUB_REF_NAME
-            $version = $tag.Substring(1)
-          } else {
-            $version = (Get-Content VERSION -Raw).Trim()
-            if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Invalid VERSION: $version" }
-            $tag = "v$version"
+          if ($env:GITHUB_REF -notlike 'refs/tags/v*') {
+            throw "Release publishing is allowed only from an explicit vX.Y.Z tag push."
           }
+          $tag = $env:GITHUB_REF_NAME
+          $version = $tag.Substring(1)
+          if ($version -notmatch '^\d+\.\d+\.\d+
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          Write-Host "Release target: $tag"
+
+      - name: Skip if this version is already released
+        id: existing
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Listing releases returns exit code 0 even when this tag is not present.
+          # Avoid treating gh release view's expected 404 as a PowerShell step failure.
+          $tags = @(gh release list --limit 100 --json tagName --jq '.[].tagName')
+          if ($LASTEXITCODE -ne 0) { throw "Unable to query existing GitHub Releases." }
+          $tag = "${{ steps.release_meta.outputs.tag }}"
+          if ($tags -contains $tag) {
+            "exists=true" >> $env:GITHUB_OUTPUT
+            Write-Host "Release $tag already exists; nothing to publish."
+          } else {
+            "exists=false" >> $env:GITHUB_OUTPUT
+            Write-Host "Release $tag does not exist; publishing it now."
+          }
+
+      - name: Download build packages
+        if: steps.existing.outputs.exists != 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: Pad2System-build-${{ github.sha }}
+          path: build/release
+
+      - name: Extract release notes from CHANGELOG
+        if: steps.existing.outputs.exists != 'true'
+        shell: pwsh
+        run: |
+          $version = "${{ steps.release_meta.outputs.version }}"
+          $lines = Get-Content CHANGELOG.md
+          $start = -1
+          for ($i = 0; $i -lt $lines.Count; $i++) {
+            if ($lines[$i].StartsWith("## [$version]")) { $start = $i; break }
+          }
+          if ($start -lt 0) { throw "CHANGELOG.md has no section for $version" }
+          $end = $start + 1
+          while ($end -lt $lines.Count -and -not $lines[$end].StartsWith("## ")) { $end++ }
+          $notes = $lines[($start + 1)..($end - 1)] -join [Environment]::NewLine
+          if ([string]::IsNullOrWhiteSpace($notes)) { throw "Release notes for $version are empty" }
+          $notes | Set-Content -Encoding utf8 build/release-notes.md
+
+      - name: Publish GitHub Release and create version tag
+        if: steps.existing.outputs.exists != 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.release_meta.outputs.tag }}" build/release/* --target "$env:GITHUB_SHA" --latest --title "Pad2System ${{ steps.release_meta.outputs.tag }}" --notes-file build/release-notes.md
+) { throw "Invalid release tag: $tag" }
           "version=$version" >> $env:GITHUB_OUTPUT
           "tag=$tag" >> $env:GITHUB_OUTPUT
           Write-Host "Release target: $tag"

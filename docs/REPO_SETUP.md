@@ -36,6 +36,20 @@ gh api --method PUT repos/reikidod/pad2system/branches/main/protection --input d
 
 Правило требует Pull Request и успешный CI check, запрещает force-push и удаление ветки. Одобрений требуется 0, чтобы не блокировать одиночного сопровождающего. Для командной разработки увеличьте число до 1 или более. Нужны права администратора.
 
+## Политика публикации релизов
+
+- Push в `main`, pull request и ручной запуск workflow выполняют проверку, сборку и упаковку, но не публикуют GitHub Release.
+- Публикация выполняется только при push явного тега формата `vX.Y.Z`.
+- Версия тега обязана совпадать с содержимым файла `VERSION`; сборка и проверки должны завершиться успешно.
+- Для выпуска новой версии сначала обновите `VERSION` и `CHANGELOG.md`, затем создайте и отправьте соответствующий тег.
+
+Пример:
+
+```powershell
+git tag v0.1.55
+git push origin v0.1.55
+```
+
 ## Latest release
 
 Новый релиз помечается latest автоматически. Проверить и при необходимости назначить последний стабильный релиз:
@@ -57,5 +71,5 @@ GitHub принимает растровый Social Preview. Откройте SV
 - Topics: отсутствуют.
 - Discussions: выключены.
 - Branch protection для main: выключена.
-- Latest stable release: v0.1.44.
+- Latest stable release at the time of this update: v0.1.54.
 - Social Preview: не настроен.

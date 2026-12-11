@@ -631,27 +631,50 @@ struct Emu {
     DS4_REPORT lastD{};
     bool haveLast = false;
     ULONGLONG lastSendAt = 0;
+    VIGEM_ERROR lastSendError = VIGEM_ERROR_NONE;
+    ULONGLONG lastSendErrorAt = 0;
 
     void send(const PadState& st) {
         if (!running) return;
         const ULONGLONG nowMs = GetTickCount64();
         const bool heartbeat = nowMs - lastSendAt > 250;
         LARGE_INTEGER t0, t1;
+        VIGEM_ERROR updateResult = VIGEM_ERROR_NONE;
         if (ds4) {
             DS4_REPORT rep = toDs4(st);
             if (haveLast && !heartbeat && std::memcmp(&rep, &lastD, sizeof rep) == 0) return;
             QueryPerformanceCounter(&t0);
-            vigem_target_ds4_update(client, target, rep);
+            updateResult = vigem_target_ds4_update(client, target, rep);
+            QueryPerformanceCounter(&t1);
+            perfSend(qpcMs(t1.QuadPart - t0.QuadPart));
+            if (!VIGEM_SUCCESS(updateResult)) {
+                if (updateResult != lastSendError || nowMs - lastSendErrorAt >= 5000) {
+                    logf("ViGEm не принял отчёт DualShock 4 (код 0x%08X); повтор отправки будет выполнен.", (unsigned)updateResult);
+                    lastSendError = updateResult;
+                    lastSendErrorAt = nowMs;
+                }
+                return;
+            }
             lastD = rep;
         } else {
             XUSB_REPORT rep = toX360(st);
             if (haveLast && !heartbeat && std::memcmp(&rep, &lastX, sizeof rep) == 0) return;
             QueryPerformanceCounter(&t0);
-            vigem_target_x360_update(client, target, rep);
+            updateResult = vigem_target_x360_update(client, target, rep);
+            QueryPerformanceCounter(&t1);
+            perfSend(qpcMs(t1.QuadPart - t0.QuadPart));
+            if (!VIGEM_SUCCESS(updateResult)) {
+                if (updateResult != lastSendError || nowMs - lastSendErrorAt >= 5000) {
+                    logf("ViGEm не принял отчёт Xbox 360 (код 0x%08X); повтор отправки будет выполнен.", (unsigned)updateResult);
+                    lastSendError = updateResult;
+                    lastSendErrorAt = nowMs;
+                }
+                return;
+            }
             lastX = rep;
         }
-        QueryPerformanceCounter(&t1);
-        perfSend(qpcMs(t1.QuadPart - t0.QuadPart));
+        lastSendError = VIGEM_ERROR_NONE;
+        lastSendErrorAt = 0;
         haveLast = true;
         lastSendAt = nowMs;
     }

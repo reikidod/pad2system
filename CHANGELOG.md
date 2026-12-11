@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+- Check ViGEm report-update results, retain the last successful state after failures, retry on the next poll and rate-limit repeated error messages.
+- Publish GitHub Releases only from explicit version-tag pushes; pushes to main now run validation and packaging CI without creating or replacing a release.
+
 ## [0.1.54] - 2026-12-12
 
 ### Fixed
