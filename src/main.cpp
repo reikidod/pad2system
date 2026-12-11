@@ -2337,6 +2337,7 @@ struct UiState {
     float pageAnim = 1.0f;
     ui::NavAnim nav;
     ui::PadViewState pad;
+    ui::PadViewState pad2;
     float segAnim = 0.0f;
     float viewAnim = 0.0f;
     int remapBtn = -1;
@@ -2547,7 +2548,185 @@ static void drawNoControllerCard(ImVec2 center, float width) {
     ImGui::SetCursorScreenPos(saved);
 }
 
+static void pageHomeTwoControllers() {
+    const bool ps = g.s.mode == 1;
+    const bool inactiveHide = g.s.padHideInactive && !g.winFocused;
+
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextColored(V(ui::col::muted), "Отображение геймпадов");
+    static const char* names[3] = {"Схема", "Простой", "Выкл"};
+    for (int i = 0; i < 3; ++i) {
+        ImGui::SameLine();
+        const bool act = g.s.padView == i;
+        if (act) {
+            ImGui::PushStyleColor(ImGuiCol_Button, V(ui::alpha(ui::col::accent, 0.85f)));
+            ImGui::PushStyleColor(ImGuiCol_Text, V(IM_COL32(10, 16, 30, 255)));
+        }
+        if (ImGui::Button(names[i])) { g.s.padView = i; markDirty(); }
+        if (act) ImGui::PopStyleColor(2);
+    }
+    ImGui::SameLine(0, S(18));
+    if (styledCheckbox("Скрывать, когда окно не активно", &g.s.padHideInactive)) markDirty();
+    ImGui::Dummy(ImVec2(1, S(8)));
+
+    if (g.s.padView == 2 || inactiveHide) {
+        ImGui::Dummy(ImVec2(1, S(48)));
+        ImGui::TextColored(V(ui::col::muted), g.s.padView == 2
+            ? "Визуализация геймпадов выключена."
+            : "Окно не активно — визуализация скрыта.");
+        return;
+    }
+
+    const float gap = S(14);
+    const float availW = ImGui::GetContentRegionAvail().x;
+    const bool sideBySide = availW >= S(680);
+    const float cardW = sideBySide ? (availW - gap) * 0.5f : availW;
+    const float padW = std::min(cardW - S(24), S(430));
+    const float cardH = (g.s.padView == 0 ? padW * 0.60f : S(150)) + S(194);
+
+    int clickedButton = -1;
+    int hoveredButton = -1;
+    for (int player = 0; player < 2; ++player) {
+        if (player == 1 && sideBySide) ImGui::SameLine(0, gap);
+        ImGui::PushID(player);
+        ImGui::BeginChild("dual_controller_card", ImVec2(cardW, cardH), ImGuiChildFlags_Borders);
+        Dev* d = devOf(player);
+        Slot& sl = g.slot[player];
+        const PadState& st = sl.st;
+
+        ImGui::TextColored(V(ui::col::accent), "ИГРОК %d", player + 1);
+        ImGui::SameLine();
+        statusDot(d ? (sl.paused ? ui::col::warn : ui::col::good) : ui::col::muted);
+        ImGui::SameLine();
+        ImGui::TextColored(V(d ? ui::col::text : ui::col::muted), "%s",
+            d ? (sl.paused ? "На паузе" : (sl.emu.running ? "Подключён · эмуляция активна" : "Подключён"))
+              : "Не назначен");
+        if (d) {
+            ImGui::TextDisabled("%s", d->name.c_str());
+            const char* batteryText = "Заряд: нет данных";
+            ImU32 batteryColor = ui::col::muted;
+            switch (d->battery) {
+                case SDL_JOYSTICK_POWER_EMPTY: batteryText = "Заряд: разряжен"; batteryColor = ui::col::bad; break;
+                case SDL_JOYSTICK_POWER_LOW: batteryText = "Заряд: низкий"; batteryColor = ui::col::warn; break;
+                case SDL_JOYSTICK_POWER_MEDIUM: batteryText = "Заряд: средний"; batteryColor = ui::col::warn; break;
+                case SDL_JOYSTICK_POWER_FULL: batteryText = "Заряд: высокий"; batteryColor = ui::col::good; break;
+                case SDL_JOYSTICK_POWER_WIRED: batteryText = "Проводное питание"; batteryColor = ui::col::good; break;
+                default: break;
+            }
+            ImGui::SameLine();
+            ImGui::TextColored(V(batteryColor), "%s", batteryText);
+        } else {
+            ImGui::TextColored(V(ui::col::muted), "Назначьте отдельное устройство в списке сверху.");
+        }
+
+        if (g.s.padView == 0) {
+            ui::PadViewIn in;
+            for (int b = 0; b < ui::PB_COUNT; ++b) {
+                in.down[b] = st.raw[b];
+                in.sendAs[b] = g.s.map[b];
+            }
+            in.lx = st.lx; in.ly = st.ly; in.rx = st.rx; in.ry = st.ry;
+            in.lt = st.lt; in.rt = st.rt;
+            in.ps = ps;
+            in.connected = d != nullptr;
+            in.hasLed = d && d->hasLed;
+            in.led = IM_COL32(sl.curLed[0], sl.curLed[1], sl.curLed[2], 255);
+            for (int f = 0; f < 2; ++f) {
+                in.tpDown[f] = d && d->tpDown[f];
+                in.tpX[f] = d ? d->tpX[f] : 0.0f;
+                in.tpY[f] = d ? d->tpY[f] : 0.0f;
+            }
+            in.caption = d ? d->name.c_str() : "";
+            in.scale = g.scale;
+            in.interactive = d != nullptr;
+            ImGui::SetCursorPosX(std::max(ImGui::GetCursorPosX(), (cardW - padW) * 0.5f));
+            ui::PadViewOut out = ui::drawGamepad(player == 0 ? "player_one_pad" : "player_two_pad",
+                                                  player == 0 ? U.pad : U.pad2, in, padW);
+            if (out.clicked >= 0) clickedButton = out.clicked;
+            if (out.hovered >= 0) hoveredButton = out.hovered;
+        } else {
+            if (d) {
+                const float stickSize = std::min(S(112), (cardW - S(90)) * 0.25f);
+                ImGui::TextColored(V(ui::col::muted), "Стики");
+                stickPanel(st.plx, st.ply, st.lx, st.ly, g.s.dz[0], stickSize);
+                ImGui::SameLine();
+                stickPanel(st.prx, st.pry, st.rx, st.ry, g.s.dz[1], stickSize);
+                ImGui::SameLine();
+                ImGui::BeginGroup();
+                triggerBar(ps ? "L2" : "LT", st.lt);
+                triggerBar(ps ? "R2" : "RT", st.rt);
+                ImGui::EndGroup();
+            } else {
+                ImGui::Dummy(ImVec2(1, S(34)));
+                ImGui::TextColored(V(ui::col::muted), "Ожидает подключения устройства");
+            }
+        }
+
+        if (d) {
+            ImGui::TextColored(V(ui::col::muted), "Нажато сейчас");
+            bool any = false;
+            const float edge = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
+            for (int i = 0; i < kBtnCount; ++i) {
+                const int b = kBtn[i].btn;
+                if (!st.raw[b]) continue;
+                char label[96];
+                const char* physicalName = ps ? kBtn[i].ps : kBtn[i].xbox;
+                if (g.s.map[b] != b) std::snprintf(label, sizeof label, "%s → %s", physicalName, btnName(g.s.map[b], ps));
+                else std::snprintf(label, sizeof label, "%s", physicalName);
+                chip(label, g.s.map[b] != b ? ui::alpha(ui::col::warn, 0.9f) : ui::col::accent,
+                     IM_COL32(10, 16, 30, 255), any, edge);
+                any = true;
+            }
+            if (!any) ImGui::TextDisabled("Нет нажатых кнопок");
+        }
+        ImGui::Dummy(ImVec2(1, S(4)));
+        ImGui::BeginDisabled(!d);
+        if (ImGui::SmallButton("Проверить вибрацию") && d)
+            SDL_GameControllerRumble(d->gc, 0xFFFF, 0xFFFF, 400);
+        ImGui::SameLine();
+        ImGui::BeginDisabled(!d || !sl.emu.running);
+        if (ImGui::SmallButton(sl.paused ? "Включить" : "Пауза"))
+            setPaused(player, !sl.paused);
+        ImGui::EndDisabled();
+        ImGui::EndDisabled();
+        ImGui::EndChild();
+        ImGui::PopID();
+    }
+
+    if (hoveredButton >= 0 && hoveredButton < kBtnCount + 8) {
+        const char* phys = nullptr;
+        for (auto& k : kBtn) if (k.btn == hoveredButton) phys = k.xbox;
+        if (phys) ImGui::SetTooltip("Кнопка «%s» — нажмите на схеме, чтобы изменить назначение.", phys);
+    }
+    if (clickedButton >= 0) {
+        bool known = false;
+        for (auto& k : kBtn) if (k.btn == clickedButton) known = true;
+        if (known) { U.remapBtn = clickedButton; ImGui::OpenPopup("dual_remap_popup"); }
+    }
+    if (ImGui::BeginPopup("dual_remap_popup")) {
+        const char* phys = "?";
+        for (auto& k : kBtn) if (k.btn == U.remapBtn) phys = k.xbox;
+        ImGui::TextColored(V(ui::col::muted), "Кнопка «%s» отправляет в Steam:", phys);
+        ImGui::Separator();
+        for (int j = 0; j < kBtnCount; ++j) {
+            if (!kBtn[j].output) continue;
+            const bool selected = g.s.map[U.remapBtn] == kBtn[j].btn;
+            if (ImGui::Selectable(btnName(kBtn[j].btn, ps), selected)) {
+                g.s.map[U.remapBtn] = kBtn[j].btn;
+                markDirty();
+            }
+        }
+        ImGui::Separator();
+        if (ImGui::Selectable("Сбросить к исходной")) {
+            g.s.map[U.remapBtn] = U.remapBtn;
+            markDirty();
+        }
+        ImGui::EndPopup();
+    }
+}
+
 static void pageHome() {
+    if (slotCount() > 1) { pageHomeTwoControllers(); return; }
     Dev* ad = activeDev();
     const bool ps = g.s.mode == 1;
     ui::PadViewIn in;

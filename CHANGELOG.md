@@ -2,6 +2,12 @@
 
 All notable changes are documented here. The project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.1.52] - 2026-12-11
+
+### Added
+- Show both player controllers simultaneously on the Gamepad page with independent live button highlights, stick and trigger states, battery status, connection status and per-player vibration/pause controls.
+- Keep the two visualizations independently animated and allow shared button remapping from either controller diagram.
+
 ## [0.1.51] - 2026-12-11
 
 ### Fixed
