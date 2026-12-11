@@ -1,5 +1,6 @@
 #include "controller_math.h"
 #include "slot_assignment.h"
+#include "config_values.h"
 
 #include <array>
 #include <cmath>
@@ -45,6 +46,13 @@ int main() {
     applyRadialDeadzone(x, y, 0.2f);
     require(near(std::sqrt(x*x + y*y), 1.0f), "diagonal output is clamped to unit radius");
     require(near(x, y), "radial transform preserves direction");
+
+    require(near(pad2::config::parseFiniteFloat("1.25", 7.0f), 1.25f), "finite numeric setting is parsed");
+    require(near(pad2::config::parseFiniteFloat("nan", 7.0f), 7.0f), "NaN setting falls back");
+    require(near(pad2::config::parseFiniteFloat("inf", 7.0f), 7.0f), "positive infinity falls back");
+    require(near(pad2::config::parseFiniteFloat("-inf", 7.0f), 7.0f), "negative infinity falls back");
+    require(near(pad2::config::parseFiniteFloat("1.25junk", 7.0f), 7.0f), "trailing junk is rejected");
+    require(near(pad2::config::parseFiniteFloat("", 7.0f), 7.0f), "empty setting falls back");
 
     const std::vector<FakeDevice> devices = {{10, "Pad A"}, {20, "Pad B"}, {30, "Pad C"}};
     const int none = -1;

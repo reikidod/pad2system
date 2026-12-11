@@ -22,6 +22,7 @@
 #include "ui_widgets.h"
 #include "controller_math.h"
 #include "slot_assignment.h"
+#include "config_values.h"
 
 #include <algorithm>
 #include <atomic>
@@ -172,14 +173,7 @@ static std::string lower(std::string s) {
     return s;
 }
 static float toF(const std::string& v, float def) {
-    try {
-        size_t parsed = 0;
-        const float value = std::stof(v, &parsed);
-        if (parsed != v.size() || !std::isfinite(value)) return def;
-        return value;
-    } catch (...) {
-        return def;
-    }
+    return pad2::config::parseFiniteFloat(v, def);
 }
 static bool toB(const std::string& v) { return v == "1" || v == "true" || v == "yes" || v == "on"; }
 
