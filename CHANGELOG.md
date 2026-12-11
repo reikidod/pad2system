@@ -2,6 +2,12 @@
 
 All notable changes are documented here. The project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.1.51] - 2026-12-11
+
+### Fixed
+- Give every physical controller its own ImGui identifier in the device selector, preventing ID conflicts when two identical controllers share the same SDL name.
+- Distinguish duplicate controller entries by device number and show the player slot currently using each device.
+
 ## [0.1.50] - 2026-12-09
 
 ### Added

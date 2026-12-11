@@ -3729,7 +3729,32 @@ static void drawHeader() {
     }
     if (devicePopupOpen) {
         for (auto& d : g.devs) {
-            if (ImGui::Selectable(d.name.c_str(), d.id == g.slot[g.view].devId)) assignDevice(g.view, d.id);
+            // Несколько одинаковых моделей часто имеют одно имя SDL. Даём каждому
+            // пункту собственный ImGui ID и различимую подпись, чтобы их можно
+            // было надёжно выбрать для разных игроков.
+            int sameModelCount = 0;
+            int sameModelIndex = 0;
+            for (const auto& other : g.devs) {
+                if (other.name != d.name) continue;
+                ++sameModelCount;
+                if (other.id == d.id) sameModelIndex = sameModelCount;
+            }
+            std::string label = d.name;
+            if (sameModelCount > 1) {
+                char suffix[48];
+                std::snprintf(suffix, sizeof suffix, " — устройство %d", sameModelIndex);
+                label += suffix;
+            }
+            for (int player = 0; player < slotCount(); ++player) {
+                if (g.slot[player].devId == d.id) {
+                    label += player == 0 ? " (игрок 1)" : " (игрок 2)";
+                    break;
+                }
+            }
+            ImGui::PushID(static_cast<int>(d.id));
+            if (ImGui::Selectable(label.c_str(), d.id == g.slot[g.view].devId))
+                assignDevice(g.view, d.id);
+            ImGui::PopID();
         }
         ImGui::EndCombo();
     }
