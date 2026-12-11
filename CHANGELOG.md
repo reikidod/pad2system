@@ -12,6 +12,7 @@
 - Bound GitHub updater metadata responses and treat interrupted or failed reads as errors.
 - Report background Worker exceptions in the application log.
 - Handle ViGEm virtual-target allocation failure before calling the driver API.
+- Bound system-command output and enforce timeouts even while a child process continuously writes.
 
 ### Fixed
 - Correct the touchpad visualization to read touch state from the assigned player slot.

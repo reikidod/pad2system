@@ -1010,25 +1010,46 @@ static bool runCapture(const std::wstring& cmdline, std::string& out, DWORD& exi
         return false;
     }
     const ULONGLONG t0 = GetTickCount64();
+    constexpr size_t maxOutputBytes = 1024u * 1024u;
     char buf[4096];
     bool finished = false;
+    bool outputLimit = false;
     for (;;) {
+        if (GetTickCount64() - t0 > timeoutMs) {
+            TerminateProcess(pi.hProcess, 1);
+            WaitForSingleObject(pi.hProcess, 1000);
+            break;
+        }
+
         DWORD avail = 0;
         if (PeekNamedPipe(rd, nullptr, 0, nullptr, &avail, nullptr) && avail) {
             DWORD got = 0;
-            if (ReadFile(rd, buf, sizeof buf, &got, nullptr) && got) out.append(buf, got);
-            continue;
-        }
-        if (WaitForSingleObject(pi.hProcess, 20) == WAIT_OBJECT_0) {
-            // дочитываем остаток
-            DWORD got = 0;
-            while (PeekNamedPipe(rd, nullptr, 0, nullptr, &avail, nullptr) && avail && ReadFile(rd, buf, sizeof buf, &got, nullptr) && got)
+            const DWORD request = std::min<DWORD>(static_cast<DWORD>(sizeof buf), avail);
+            if (ReadFile(rd, buf, request, &got, nullptr) && got) {
+                if (static_cast<size_t>(got) > maxOutputBytes - out.size()) {
+                    outputLimit = true;
+                    TerminateProcess(pi.hProcess, 1);
+                    WaitForSingleObject(pi.hProcess, 1000);
+                    break;
+                }
                 out.append(buf, got);
-            finished = true;
-            break;
+                continue;
+            }
         }
-        if (GetTickCount64() - t0 > timeoutMs) {
-            TerminateProcess(pi.hProcess, 1);
+
+        if (WaitForSingleObject(pi.hProcess, 20) == WAIT_OBJECT_0) {
+            // Дочитываем остаток, не превышая лимит памяти.
+            while (PeekNamedPipe(rd, nullptr, 0, nullptr, &avail, nullptr) && avail) {
+                DWORD got = 0;
+                const DWORD request = std::min<DWORD>(static_cast<DWORD>(sizeof buf), avail);
+                if (!ReadFile(rd, buf, request, &got, nullptr) || !got) break;
+                if (static_cast<size_t>(got) > maxOutputBytes - out.size()) {
+                    outputLimit = true;
+                    break;
+                }
+                out.append(buf, got);
+            }
+            finished = !outputLimit;
             break;
         }
     }
