@@ -77,6 +77,8 @@ int main() {
     require(pad2update::sha256File(hashPath, calculatedHash), "SHA-256 file hashing succeeds");
     require(calculatedHash == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
             "SHA-256 matches the published abc test vector");
+    require(pad2update::matchesSha256(hashPath, calculatedHash), "matching archive digest is accepted");
+    require(!pad2update::matchesSha256(hashPath, std::string(64, '0')), "mismatching archive digest is rejected");
     std::error_code removeError;
     std::filesystem::remove(hashPath, removeError);
 

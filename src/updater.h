@@ -189,6 +189,15 @@ inline bool sha256File(const fs::path& path, std::string& hex) {
     return ok;
 }
 
+inline bool matchesSha256(const fs::path& path, const std::string& expected) {
+    if (!isSha256Hex(expected)) return false;
+    std::string normalized = expected;
+    std::transform(normalized.begin(), normalized.end(), normalized.begin(),
+        [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+    std::string actual;
+    return sha256File(path, actual) && actual == normalized;
+}
+
 inline Result check(const std::string& currentVersion) {
     Result r;
     std::string json;
@@ -242,8 +251,7 @@ inline bool install(const std::wstring& downloadUrl, const std::string& expected
         error = "Не удалось скачать архив обновления";
         return false;
     }
-    std::string actualSha256;
-    if (!sha256File(archive, actualSha256) || actualSha256 != expectedSha256) {
+    if (!matchesSha256(archive, expectedSha256)) {
         DeleteFileW(archive.c_str());
         error = "SHA-256 архива обновления не совпадает. Установка отменена";
         return false;
