@@ -33,6 +33,7 @@
 #include <cwctype>
 #include <cwchar>
 #include <deque>
+#include <exception>
 #include <filesystem>
 #include <fstream>
 #include <functional>
@@ -263,7 +264,10 @@ static bool loadSettings(Settings& out, const fs::path& path) {
 }
 
 static bool saveSettings(const Settings& s, const fs::path& path) {
-    std::ofstream f(path);
+    fs::path tempPath = path;
+    tempPath += L".tmp.";
+    tempPath += std::to_wstring(GetCurrentProcessId());
+    std::ofstream f(tempPath, std::ios::binary | std::ios::trunc);
     if (!f) return false;
     f << "[general]\n";
     f << "mode=" << (s.mode == 1 ? "ds4" : "xbox360") << "\n";
@@ -303,6 +307,18 @@ static bool saveSettings(const Settings& s, const fs::path& path) {
     f << "scroll_speed=" << s.touchScrollSpeed << "\n";
     f << "scroll_invert=" << s.touchScrollInvert << "\n";
     f << "click_is_mouse=" << s.touchClickMouse << "\n";
+    f.flush();
+    if (!f.good()) {
+        f.close();
+        DeleteFileW(tempPath.c_str());
+        return false;
+    }
+    f.close();
+    if (f.fail() || !MoveFileExW(tempPath.c_str(), path.c_str(),
+                                  MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+        DeleteFileW(tempPath.c_str());
+        return false;
+    }
     return true;
 }
 
@@ -941,7 +957,13 @@ struct Worker {
                     busy = true;
                     title = job.first;
                 }
-                try { job.second(); } catch (...) {}
+                try {
+                    job.second();
+                } catch (const std::exception& e) {
+                    logAsync("Фоновая задача «%s» завершилась с ошибкой: %s", job.first.c_str(), e.what());
+                } catch (...) {
+                    logAsync("Фоновая задача «%s» завершилась с неизвестной ошибкой", job.first.c_str());
+                }
                 std::lock_guard<std::mutex> lk(mx);
                 busy = false;
                 title.clear();
@@ -4208,9 +4230,13 @@ int main(int argc, char** argv) {
         ensureSlotEmus();
 
         Uint64 now = SDL_GetTicks64();
-        if (g.dirty && now - g.dirtyAt > 800) {
-            saveSettings(g.s, g.settingsPath);
-            g.dirty = false;
+        if (g.dirty && now >= g.dirtyAt && now - g.dirtyAt > 800) {
+            if (saveSettings(g.s, g.settingsPath)) {
+                g.dirty = false;
+            } else {
+                logf("Не удалось сохранить настройки; повтор через 2 секунды");
+                g.dirtyAt = now + 2000;
+            }
         }
 
         bool minimized = (SDL_GetWindowFlags(win) & SDL_WINDOW_MINIMIZED) != 0;
@@ -4233,7 +4259,8 @@ int main(int argc, char** argv) {
     }
 
     SDL_HideWindow(win);
-    saveSettings(g.s, g.settingsPath);
+    if (!saveSettings(g.s, g.settingsPath))
+        logf("Не удалось сохранить настройки при завершении приложения");
     stopEmu();               // вернёт скрытые геймпады фоновой задачей
     g_worker.shutdown();     // дожидаемся окончания фоновых задач
     for (auto& d : g.devs) SDL_GameControllerClose(d.gc);
