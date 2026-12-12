@@ -572,6 +572,7 @@ struct Dev {
     bool ledSent = false;
     Uint16 vid = 0, pid = 0;  // для скрытия через HidHide
     std::string serial;       // у DualShock/DualSense — Bluetooth-адрес
+    std::string instancePath; // PnP instance ID для адресного HidHide
     SDL_JoystickPowerLevel battery = SDL_JOYSTICK_POWER_UNKNOWN;
     Uint64 batteryAt = 0;
 };
@@ -672,6 +673,51 @@ static std::wstring utf8PathToWide(const char* value) {
     return result;
 }
 
+static std::string resolveDeviceInstanceId(const char* path) {
+    const std::wstring devicePath = utf8PathToWide(path);
+    if (devicePath.empty()) return {};
+
+    HDEVINFO devices = SetupDiGetClassDevsW(nullptr, nullptr, nullptr,
+        DIGCF_ALLCLASSES | DIGCF_PRESENT | DIGCF_DEVICEINTERFACE);
+    if (devices == INVALID_HANDLE_VALUE) return {};
+
+    SP_DEVICE_INTERFACE_DATA interfaceData{};
+    interfaceData.cbSize = sizeof(interfaceData);
+    if (!SetupDiOpenDeviceInterfaceW(devices, devicePath.c_str(), 0, &interfaceData)) {
+        SetupDiDestroyDeviceInfoList(devices);
+        return {};
+    }
+
+    DWORD required = 0;
+    SetupDiGetDeviceInterfaceDetailW(devices, &interfaceData, nullptr, 0, &required, nullptr);
+    if (!required) {
+        SetupDiDestroyDeviceInfoList(devices);
+        return {};
+    }
+
+    std::vector<BYTE> storage(required);
+    auto* detail = reinterpret_cast<SP_DEVICE_INTERFACE_DETAIL_DATA_W*>(storage.data());
+    detail->cbSize = sizeof(SP_DEVICE_INTERFACE_DETAIL_DATA_W);
+    SP_DEVINFO_DATA deviceInfo{};
+    deviceInfo.cbSize = sizeof(deviceInfo);
+    if (!SetupDiGetDeviceInterfaceDetailW(devices, &interfaceData, detail, required, nullptr, &deviceInfo)) {
+        SetupDiDestroyDeviceInfoList(devices);
+        return {};
+    }
+
+    wchar_t instanceId[MAX_DEVICE_ID_LEN]{};
+    const CONFIGRET result = CM_Get_Device_IDW(deviceInfo.DevInst, instanceId, MAX_DEVICE_ID_LEN, 0);
+    SetupDiDestroyDeviceInfoList(devices);
+    if (result != CR_SUCCESS) return {};
+
+    const int bytes = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, instanceId, -1, nullptr, 0, nullptr, nullptr);
+    if (bytes <= 1) return {};
+    std::string utf8(static_cast<size_t>(bytes - 1), '\0');
+    if (!WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, instanceId, -1, utf8.data(), bytes, nullptr, nullptr))
+        return {};
+    return utf8;
+}
+
 static bool isVigemControllerPath(const char* path, bool& resolved) {
     resolved = false;
     const std::wstring devicePath = utf8PathToWide(path);
@@ -767,6 +813,7 @@ static void addDevice(int index) {
     nd.touchpads = SDL_GameControllerGetNumTouchpads(gc);
     nd.vid = SDL_GameControllerGetVendor(gc);
     nd.pid = SDL_GameControllerGetProduct(gc);
+    nd.instancePath = resolveDeviceInstanceId(devicePath);
     if (const char* sn = SDL_GameControllerGetSerial(gc)) nd.serial = sn;
     g.devs.push_back(nd);
     logf("Геймпад подключён: %s (световая панель: %s, тачпадов: %d)", nd.name.c_str(), nd.hasLed ? "да" : "нет", nd.touchpads);
@@ -1147,6 +1194,7 @@ static void loadHidden(const fs::path& file) {
 
 struct HideTarget {
     unsigned vid = 0, pid = 0;
+    std::string instancePath;
     std::string name;
 };
 
@@ -1169,17 +1217,41 @@ static bool hhHide(const HideTarget& t, std::string& err) {
     std::vector<HhDev> devs;
     if (hhRun(cli, L"--dev-gaming", o)) devs = parseDevices(o);
     std::vector<std::string> targets;
-    auto collect = [&] {
-        for (auto& d : devs)
-            if (d.present && devMatches(d.path, t.vid, t.pid)) targets.push_back(d.path);
+    const std::string wantedInstance = alnumLower(t.instancePath);
+    auto collectExact = [&] {
+        if (wantedInstance.empty()) return;
+        for (const auto& d : devs)
+            if (d.present && alnumLower(d.path) == wantedInstance)
+                targets.push_back(d.path);
     };
-    collect();
+    collectExact();
     if (targets.empty() && hhRun(cli, L"--dev-all", o)) {
         devs = parseDevices(o);
-        collect();
+        collectExact();
+    }
+
+    // Older SDL backends may not expose a resolvable PnP instance ID.
+    // In that case hide by VID/PID only when the match is unambiguous.
+    if (targets.empty()) {
+        std::vector<std::string> fallback;
+        auto collectFallback = [&] {
+            for (const auto& d : devs)
+                if (d.present && devMatches(d.path, t.vid, t.pid))
+                    fallback.push_back(d.path);
+        };
+        collectFallback();
+        if (fallback.empty() && hhRun(cli, L"--dev-all", o)) {
+            devs = parseDevices(o);
+            collectFallback();
+        }
+        if (fallback.size() > 1) {
+            err = "найдено несколько устройств с одинаковыми VID/PID; уникальный путь устройства недоступен";
+            return false;
+        }
+        targets = std::move(fallback);
     }
     if (targets.empty()) {
-        err = "устройство не найдено в списке HidHide";
+        err = "устройство не найдено в списке HidHide или не удалось сопоставить его PnP-путь";
         return false;
     }
     int done = 0;
@@ -1667,6 +1739,7 @@ static HideTarget hideTargetOf(const Dev& d) {
     HideTarget t;
     t.vid = d.vid;
     t.pid = d.pid;
+    t.instancePath = d.instancePath;
     t.name = d.name;
     return t;
 }
@@ -1688,7 +1761,9 @@ static void startEmu() {
             if (!d || !d->vid) continue;
             bool dup = false;
             for (auto& t : targets)
-                if (t.vid == d->vid && t.pid == d->pid) dup = true;
+                if ((!d->instancePath.empty() && alnumLower(t.instancePath) == alnumLower(d->instancePath)) ||
+                    (d->instancePath.empty() && t.instancePath.empty() && t.vid == d->vid && t.pid == d->pid))
+                    dup = true;
             if (!dup) targets.push_back(hideTargetOf(*d));
         }
     }
@@ -4177,7 +4252,5 @@ int main(int argc, char** argv) {
     SDL_DestroyRenderer(ren);
     SDL_DestroyWindow(win);
     SDL_Quit();
-    if (g_timer) CloseHandle(g_timer);
-    timeEndPeriod(1);
     return 0;
 }
