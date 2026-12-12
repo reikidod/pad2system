@@ -143,6 +143,7 @@ set_target_properties(Pad2System PROPERTIES
 include(CTest)
 if(BUILD_TESTING)
     add_executable(Pad2SystemCoreTests tests/core_tests.cpp)
+    target_compile_definitions(Pad2SystemCoreTests PRIVATE SDL_MAIN_HANDLED)
     target_include_directories(Pad2SystemCoreTests PRIVATE src ${vigemclient_SOURCE_DIR}/include)
     target_compile_options(Pad2SystemCoreTests PRIVATE /utf-8 /W4 /permissive-)
     target_link_libraries(Pad2SystemCoreTests PRIVATE SDL2::SDL2-static bcrypt winhttp urlmon)

@@ -3361,7 +3361,7 @@ static void pageKeys() {
         ImGui::SetNextItemWidth(S(420));
         if (ImGui::SliderInt("##pollhz", &shown, 30, 4000, "%d обращений в секунду", ImGuiSliderFlags_Logarithmic)) {
             g.s.pollHz = shown;
-            g_nextTick = 0;
+            g_pollScheduler.reset();
             markDirty();
         }
     }
