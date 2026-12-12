@@ -2905,42 +2905,58 @@ static void pageHome() {
     }
     }  // схема
 
-    // ---- что нажато прямо сейчас
-    ImGui::Dummy(ImVec2(1, S(6)));
-    float rightEdge = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
-    if (showPad) ImGui::TextColored(V(ui::col::muted), "Нажато сейчас");
-    bool any = false;
-    for (int i = 0; showPad && i < kBtnCount; ++i) {
-        int b = kBtn[i].btn;
-        if (!vs().st.raw[b]) continue;
-        char t[96];
-        const char* physicalName = ps ? kBtn[i].ps : kBtn[i].xbox;
-        if (g.s.map[b] != b) std::snprintf(t, sizeof t, "%s → %s", physicalName, btnName(g.s.map[b], ps));
-        else std::snprintf(t, sizeof t, "%s", physicalName);
-        chip(t, g.s.map[b] != b ? ui::alpha(ui::col::warn, 0.9f) : ui::col::accent, IM_COL32(10, 16, 30, 255), any, rightEdge);
-        any = true;
-    }
-    const bool analogActive = std::fabs(vs().st.lx) > 0.04f || std::fabs(vs().st.ly) > 0.04f ||
-                              std::fabs(vs().st.rx) > 0.04f || std::fabs(vs().st.ry) > 0.04f ||
-                              vs().st.lt > 0.03f || vs().st.rt > 0.03f;
-    if (showPad && ad && !any && !analogActive)
-        ImGui::TextColored(V(ui::col::muted), "Ничего не нажато");
+    // ---- единая панель живого ввода
     if (showPad && ad) {
-        ImGui::Dummy(ImVec2(1, S(3)));
-        ImGui::TextColored(V(ui::col::muted), "Стики");
-        ImGui::SameLine(0, S(12));
-        axisIndicator("LX", vs().st.lx);
-        ImGui::SameLine(0, S(14));
-        axisIndicator("LY", vs().st.ly);
-        ImGui::SameLine(0, S(20));
-        axisIndicator("RX", vs().st.rx);
-        ImGui::SameLine(0, S(14));
-        axisIndicator("RY", vs().st.ry);
-        ImGui::TextColored(V(ui::col::muted), "Триггеры");
-        ImGui::SameLine(0, S(12));
-        ImGui::ProgressBar(vs().st.lt, ImVec2(S(100), S(9)), ps ? "L2" : "LT");
-        ImGui::SameLine(0, S(8));
-        ImGui::ProgressBar(vs().st.rt, ImVec2(S(100), S(9)), ps ? "R2" : "RT");
+        ImGui::Dummy(ImVec2(1, S(4)));
+        cardBegin("pad_live_input");
+        if (ImGui::BeginTable("pad_live_metrics", 2,
+                              ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_BordersInnerV)) {
+            ImGui::TableSetupColumn("Кнопки", ImGuiTableColumnFlags_WidthStretch, 1.15f);
+            ImGui::TableSetupColumn("Стики и триггеры", ImGuiTableColumnFlags_WidthStretch, 1.0f);
+            ImGui::TableNextRow();
+
+            ImGui::TableSetColumnIndex(0);
+            ImGui::TextColored(V(ui::col::muted), "Нажато сейчас");
+            bool any = false;
+            const float rightEdge = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
+            for (int i = 0; i < kBtnCount; ++i) {
+                const int b = kBtn[i].btn;
+                if (!vs().st.raw[b]) continue;
+                char label[96];
+                const char* physicalName = ps ? kBtn[i].ps : kBtn[i].xbox;
+                if (g.s.map[b] != b)
+                    std::snprintf(label, sizeof label, "%s → %s", physicalName, btnName(g.s.map[b], ps));
+                else
+                    std::snprintf(label, sizeof label, "%s", physicalName);
+                chip(label, g.s.map[b] != b ? ui::alpha(ui::col::warn, 0.9f) : ui::col::accent,
+                     IM_COL32(10, 16, 30, 255), any, rightEdge);
+                any = true;
+            }
+            const bool analogActive = std::fabs(vs().st.lx) > 0.04f || std::fabs(vs().st.ly) > 0.04f ||
+                                      std::fabs(vs().st.rx) > 0.04f || std::fabs(vs().st.ry) > 0.04f ||
+                                      vs().st.lt > 0.03f || vs().st.rt > 0.03f;
+            if (!any && !analogActive)
+                ImGui::TextDisabled("Ничего не нажато");
+
+            ImGui::TableSetColumnIndex(1);
+            ImGui::TextColored(V(ui::col::muted), "Оси стиков");
+            axisIndicator("LX", vs().st.lx);
+            ImGui::SameLine(0, S(14));
+            axisIndicator("LY", vs().st.ly);
+            ImGui::SameLine(0, S(22));
+            axisIndicator("RX", vs().st.rx);
+            ImGui::SameLine(0, S(14));
+            axisIndicator("RY", vs().st.ry);
+            ImGui::Dummy(ImVec2(1, S(3)));
+            ImGui::TextColored(V(ui::col::muted), "Триггеры");
+            ImGui::SameLine(0, S(12));
+            const float triggerWidth = std::max(S(76), std::min(S(130), (ImGui::GetContentRegionAvail().x - S(12)) * 0.5f));
+            ImGui::ProgressBar(vs().st.lt, ImVec2(triggerWidth, S(12)), ps ? "L2" : "LT");
+            ImGui::SameLine(0, S(8));
+            ImGui::ProgressBar(vs().st.rt, ImVec2(triggerWidth, S(12)), ps ? "R2" : "RT");
+            ImGui::EndTable();
+        }
+        cardEnd();
     }
 
     ImGui::Dummy(ImVec2(1, S(4)));
