@@ -1,4 +1,8 @@
 #pragma once
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <Windows.h>
 #include "controller_state.h"
 #include <ViGEm/Client.h>
 #include <algorithm>

@@ -423,6 +423,7 @@ static VOID CALLBACK onDs4Notify(PVIGEM_CLIENT, PVIGEM_TARGET target, UCHAR larg
 // ---- измерение задержки внутри программы
 static const LONGLONG g_qpcFrequency=[] {LARGE_INTEGER f{};QueryPerformanceFrequency(&f);return f.QuadPart;}();
 static pad2::metrics::LoopMetrics g_perf;
+static pad2::timing::PollScheduler g_pollScheduler;
 static double qpcMs(LONGLONG ticks){return g_qpcFrequency>0?static_cast<double>(ticks)*1000.0/static_cast<double>(g_qpcFrequency):0.0;}
 static void perfLoopTick(LONGLONG nowTicks){g_perf.onLoopTick(nowTicks,g_qpcFrequency);}
 static void perfSend(double ms){g_perf.onSend(ms);}
@@ -2084,10 +2085,9 @@ static void applyPerformance(bool on) {
 // Пауза между опросами по выбранной частоте. Точное время следующего опроса считается по счётчику QPC,
 // поэтому частота не «плывёт»; длинную часть ожидания отдаём таймеру, последние доли мс — короткий spin.
 static LONGLONG loopSleep(){
- static pad2::timing::PollScheduler scheduler;
  static LARGE_INTEGER frequency=[] {LARGE_INTEGER f{};QueryPerformanceFrequency(&f);return f;}();
  LARGE_INTEGER now{};QueryPerformanceCounter(&now);
- const auto plan=scheduler.schedule(now.QuadPart,frequency.QuadPart,g.s.pollHz);
+ const auto plan=g_pollScheduler.schedule(now.QuadPart,frequency.QuadPart,g.s.pollHz);
  if(!plan.limited){YieldProcessor();QueryPerformanceCounter(&now);return now.QuadPart;}
  if(plan.waitMicroseconds>0.0){
   if(g_timer){
@@ -3276,7 +3276,7 @@ static void pageKeys() {
             }
             if (ImGui::Button(lab)) {
                 g.s.pollHz = presets[i];
-                g_nextTick = 0;
+                g_pollScheduler.reset();
                 markDirty();
             }
             if (act) ImGui::PopStyleColor(2);
@@ -3310,7 +3310,7 @@ static void pageKeys() {
     }
     ImGui::Dummy(ImVec2(1, S(6)));
 
-    const Perf& p = g_perf;
+    const pad2::metrics::LoopMetrics& p = g_perf;
     const double inApp = p.loopAvg * 0.5 + p.sendAvg;  // в среднем событие ждёт полпериода опроса
     const double worst = p.loopMax + p.sendMax;
     const ImU32 qc = inApp < 2.0 ? ui::col::good : (inApp < 5.0 ? ui::col::warn : ui::col::bad);
