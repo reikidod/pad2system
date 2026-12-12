@@ -712,9 +712,10 @@ static std::string resolveDeviceInstanceId(const char* path) {
 
     const int bytes = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, instanceId, -1, nullptr, 0, nullptr, nullptr);
     if (bytes <= 1) return {};
-    std::string utf8(static_cast<size_t>(bytes - 1), '\0');
+    std::string utf8(static_cast<size_t>(bytes), '\0');
     if (!WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, instanceId, -1, utf8.data(), bytes, nullptr, nullptr))
         return {};
+    utf8.pop_back(); // remove the terminating NUL included by the -1 source length
     return utf8;
 }
 
