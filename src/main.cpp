@@ -878,40 +878,53 @@ struct Worker {
     std::string title;
     std::thread th;
 
-    void start() {
-        if (started) return;
-        started = true;
-        th = std::thread([this] {
-            for (;;) {
-                std::pair<std::string, std::function<void()>> job;
-                {
-                    std::unique_lock<std::mutex> lk(mx);
-                    cv.wait(lk, [&] { return stop || !q.empty(); });
-                    if (q.empty()) return;  // stop && пусто
-                    job = std::move(q.front());
-                    q.pop_front();
-                    busy = true;
-                    title = job.first;
-                }
-                try {
-                    job.second();
-                } catch (const std::exception& e) {
-                    logAsync("Фоновая задача «%s» завершилась с ошибкой: %s", job.first.c_str(), e.what());
-                } catch (...) {
-                    logAsync("Фоновая задача «%s» завершилась с неизвестной ошибкой", job.first.c_str());
-                }
-                std::lock_guard<std::mutex> lk(mx);
-                busy = false;
-                title.clear();
-            }
-        });
-    }
     void post(const char* t, std::function<void()> fn) {
-        start();
+        if (!fn) return;
+
         std::lock_guard<std::mutex> lk(mx);
-        q.emplace_back(t, std::move(fn));
+        if (stop) return; // после shutdown новые задачи не принимаются
+
+        if (!started) {
+            try {
+                // Запуск выполняется под тем же mutex, что и shutdown/post:
+                // started не гоняется между потоками, а задача не теряется при старте.
+                th = std::thread([this] {
+                    for (;;) {
+                        std::pair<std::string, std::function<void()>> job;
+                        {
+                            std::unique_lock<std::mutex> workerLock(mx);
+                            cv.wait(workerLock, [&] { return stop || !q.empty(); });
+                            if (q.empty()) return; // stop && очередь пуста
+                            job = std::move(q.front());
+                            q.pop_front();
+                            busy = true;
+                            title = job.first;
+                        }
+                        try {
+                            job.second();
+                        } catch (const std::exception& e) {
+                            logAsync("Фоновая задача «%s» завершилась с ошибкой: %s", job.first.c_str(), e.what());
+                        } catch (...) {
+                            logAsync("Фоновая задача «%s» завершилась с неизвестной ошибкой", job.first.c_str());
+                        }
+                        {
+                            std::lock_guard<std::mutex> workerLock(mx);
+                            busy = false;
+                            title.clear();
+                        }
+                    }
+                });
+                started = true;
+            } catch (const std::exception& e) {
+                logAsync("Не удалось запустить фоновый поток: %s", e.what());
+                return;
+            }
+        }
+
+        q.emplace_back(t ? t : "", std::move(fn));
         cv.notify_one();
     }
+
     bool isBusy() {
         std::lock_guard<std::mutex> lk(mx);
         return busy || !q.empty();
@@ -926,7 +939,7 @@ struct Worker {
             stop = true;
         }
         cv.notify_all();
-        if (th.joinable()) th.join();
+        if (th.joinable() && th.get_id() != std::this_thread::get_id()) th.join();
     }
 };
 static Worker g_worker;
@@ -2051,7 +2064,7 @@ static std::string hkName(int mods, int vk) {
 
 static void beepAsync(int freq) {
     if (!g.s.hkSound) return;
-    std::thread([freq] { Beep((DWORD)freq, 90); }).detach();
+    g_worker.post("Звуковое уведомление", [freq] { Beep(static_cast<DWORD>(freq), 90); });
 }
 
 static void setPaused(int i, bool p, bool announce = true) {
